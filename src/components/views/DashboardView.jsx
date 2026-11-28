@@ -22,6 +22,8 @@ import {
 } from 'react-icons/fi';
 import { calculateOrderProfit, isOrderInDateRange, getCurrentCourierStatusText, getOrderStatus, getRepeatLabel, getDateRangeBounds, getRtoStage, isRtoOfdOrder, isOfdOrder, getRtoDeliveredAt, filterRtoDeliveredOrdersByDate } from '../../utils/helpers';
 import StoreMetricsModal from '../modals/StoreMetricsModal';
+import OrderLogisticsChart from '../common/OrderLogisticsChart';
+import FinancialAnalyticsChart from '../common/FinancialAnalyticsChart';
 
 const formatApprox = (val) => Math.round(parseFloat(val) || 0).toLocaleString('en-IN');
 
@@ -1281,6 +1283,28 @@ export default function DashboardView({
             );
           })()}
         </div>
+      </div>
+
+      {/* 📊 ANALYTICS SECTION: FULL-WIDTH ORDER LOGISTICS & FINANCIAL PERFORMANCE CHARTS */}
+      <div className="space-y-6 mb-6">
+        {/* Graph 1: Order Logistics & Fulfillment Graph (Delivered, In Transit, RTO) */}
+        <OrderLogisticsChart
+          orders={orders}
+          dashboardDateFilter={dashboardDateFilter}
+          dashboardCustomStart={dashboardCustomStart}
+          dashboardCustomEnd={dashboardCustomEnd}
+        />
+
+        {/* Graph 2: Financial Cashflow Graph (Earnings, RTO Loss, Ads Loss) */}
+        <FinancialAnalyticsChart
+          orders={orders}
+          products={products}
+          adCampaigns={adCampaigns}
+          financialSummary={filteredFinancialSummary}
+          dashboardDateFilter={dashboardDateFilter}
+          dashboardCustomStart={dashboardCustomStart}
+          dashboardCustomEnd={dashboardCustomEnd}
+        />
       </div>
 
       {/* 📋 STORE METRICS MODAL FOR ALL METRIC BOXES */}

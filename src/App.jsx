@@ -25,7 +25,8 @@ import {
   getRtoDeliveredAt,
   filterRtoDeliveredOrdersByDate,
   getRtoStage,
-  isOfdOrder
+  isOfdOrder,
+  sortProductsBySequence
 } from './utils/helpers';
 
 // Components
@@ -146,9 +147,30 @@ export default function App() {
     isOutOfStock3ml: false,
     isOutOfStock6ml: false,
     stock3ml: '',
-    stock6ml: ''
+    stock6ml: '',
+    sequenceOrder: '',
+    perfumeSizes: { '10ml': false, '20ml': false, '50ml': true },
+    price10mlOrig: '',
+    price10mlOffer: '',
+    baseCost10ml: '',
+    stock10ml: '',
+    isOutOfStock10ml: false,
+    price20mlOrig: '',
+    price20mlOffer: '',
+    baseCost20ml: '',
+    stock20ml: '',
+    isOutOfStock20ml: false,
+    price50mlOrig: '',
+    price50mlOffer: '',
+    baseCost50ml: '',
+    stock50ml: '',
+    isOutOfStock50ml: false,
+    seoTitle: '',
+    seoDescription: '',
+    faqs: []
   });
   const [uploading, setUploading] = useState(false);
+  const [savingProduct, setSavingProduct] = useState(false);
 
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [pendingStatusUpdate, setPendingStatusUpdate] = useState(null);
@@ -543,8 +565,26 @@ export default function App() {
   };
 
   const fetchProducts = async () => {
-    const { data } = await supabase.from('products').select('*').order('created_at', { ascending: false });
-    if (data) setProducts(data);
+    try {
+      let { data, error } = await supabase
+        .from('products')
+        .select('*')
+        .order('sequence_order', { ascending: true, nullsFirst: false })
+        .order('created_at', { ascending: false });
+
+      if (error && error.message && error.message.includes('sequence_order')) {
+        const fallback = await supabase
+          .from('products')
+          .select('*')
+          .order('created_at', { ascending: false });
+        data = fallback.data;
+      }
+      if (data) {
+        setProducts(sortProductsBySequence(data));
+      }
+    } catch (e) {
+      console.error('Error fetching products:', e);
+    }
   };
 
   const fetchExpenses = async () => {
@@ -1076,6 +1116,24 @@ export default function App() {
         is_out_of_stock_6ml: nextVal,
         in_stock_6ml: !nextVal
       };
+    } else if (variantType === '10ml') {
+      const nextVal = !(product.is_out_of_stock_10ml || product.in_stock_10ml === false);
+      updatePayload = {
+        is_out_of_stock_10ml: nextVal,
+        in_stock_10ml: !nextVal
+      };
+    } else if (variantType === '20ml') {
+      const nextVal = !(product.is_out_of_stock_20ml || product.in_stock_20ml === false);
+      updatePayload = {
+        is_out_of_stock_20ml: nextVal,
+        in_stock_20ml: !nextVal
+      };
+    } else if (variantType === '50ml') {
+      const nextVal = !(product.is_out_of_stock_50ml || product.in_stock_50ml === false);
+      updatePayload = {
+        is_out_of_stock_50ml: nextVal,
+        in_stock_50ml: !nextVal
+      };
     }
 
     const { error } = await supabase
@@ -1093,7 +1151,24 @@ export default function App() {
   // Products Handlers
   const handleAddProduct = async (e) => {
     e.preventDefault();
-    const id = editingProduct ? editingProduct.id : newProduct.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+    if (savingProduct) return;
+
+    const cleanName = (newProduct.name || '').trim();
+    if (!cleanName) {
+      alert("Please enter a product name.");
+      return;
+    }
+
+    const id = editingProduct ? editingProduct.id : cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+    if (!id) {
+      alert("Please enter a valid product name with letters or numbers.");
+      return;
+    }
+
+    if (!editingProduct && products.some(p => p.id === id)) {
+      alert(`A product with the URL ID "${id}" already exists in your store! Please use a unique name (e.g. "${cleanName} Perfume").`);
+      return;
+    }
 
     const finalCategories = Array.isArray(newProduct.category) ? newProduct.category : (newProduct.category ? [newProduct.category] : []);
     const mainImg = (newProduct.images && newProduct.images.length > 0) ? newProduct.images[0] : (newProduct.image || "/images/placeholder.jpg");
@@ -1103,14 +1178,54 @@ export default function App() {
       newProduct.comboItems
     );
 
-    const price3mlOffer = newProduct.productType === 'combo' ? Number(newProduct.comboPrice || 0) : Number(newProduct.price3mlOffer || 0);
-    const price3mlOrig = newProduct.productType === 'combo' ? Number(newProduct.comboOrigPrice || price3mlOffer) : Number(newProduct.price3mlOrig || price3mlOffer);
-    const price6mlOffer = newProduct.productType === 'combo' ? Number(newProduct.comboPrice || 0) : Number(newProduct.price6mlOffer || 0);
-    const price6mlOrig = newProduct.productType === 'combo' ? Number(newProduct.comboOrigPrice || price6mlOffer) : Number(newProduct.price6mlOrig || price6mlOffer);
-    const stock3ml = newProduct.stock3ml === '' ? null : Math.max(0, Math.floor(Number(newProduct.stock3ml)));
-    const stock6ml = newProduct.stock6ml === '' ? null : Math.max(0, Math.floor(Number(newProduct.stock6ml)));
-    const isOutOfStock3ml = stock3ml === 0 || newProduct.isOutOfStock3ml;
-    const isOutOfStock6ml = stock6ml === 0 || newProduct.isOutOfStock6ml;
+    const isPerfume = newProduct.productType === 'perfume';
+    const isCombo = newProduct.productType === 'combo';
+
+    const enabledPerfumeSizes = isPerfume
+      ? Object.keys(newProduct.perfumeSizes || {}).filter(s => newProduct.perfumeSizes[s])
+      : [];
+
+    const is10mlOn = isPerfume && enabledPerfumeSizes.includes('10ml');
+    const is20mlOn = isPerfume && enabledPerfumeSizes.includes('20ml');
+    const is50mlOn = isPerfume && enabledPerfumeSizes.includes('50ml');
+
+    const stock3ml = (!isPerfume && newProduct.stock3ml !== '') ? Math.max(0, Math.floor(Number(newProduct.stock3ml))) : null;
+    const stock6ml = (!isPerfume && newProduct.stock6ml !== '') ? Math.max(0, Math.floor(Number(newProduct.stock6ml))) : null;
+    const stock10ml = (is10mlOn && newProduct.stock10ml !== '' && newProduct.stock10ml != null) ? Math.max(0, Math.floor(Number(newProduct.stock10ml))) : null;
+    const stock20ml = (is20mlOn && newProduct.stock20ml !== '' && newProduct.stock20ml != null) ? Math.max(0, Math.floor(Number(newProduct.stock20ml))) : null;
+    const stock50ml = (is50mlOn && newProduct.stock50ml !== '' && newProduct.stock50ml != null) ? Math.max(0, Math.floor(Number(newProduct.stock50ml))) : null;
+
+    const isOutOfStock3ml = isPerfume ? false : (stock3ml === 0 || Boolean(newProduct.isOutOfStock3ml));
+    const isOutOfStock6ml = isPerfume ? false : (stock6ml === 0 || Boolean(newProduct.isOutOfStock6ml));
+    const isOutOfStock10ml = is10mlOn ? (stock10ml === 0 || Boolean(newProduct.isOutOfStock10ml)) : false;
+    const isOutOfStock20ml = is20mlOn ? (stock20ml === 0 || Boolean(newProduct.isOutOfStock20ml)) : false;
+    const isOutOfStock50ml = is50mlOn ? (stock50ml === 0 || Boolean(newProduct.isOutOfStock50ml)) : false;
+
+    // Fallback prices for legacy queries / cards
+    let fallbackOfferPrice = 0;
+    let fallbackOrigPrice = 0;
+    if (isPerfume) {
+      if (is10mlOn && Number(newProduct.price10mlOffer) > 0) {
+        fallbackOfferPrice = Number(newProduct.price10mlOffer);
+        fallbackOrigPrice = Number(newProduct.price10mlOrig || fallbackOfferPrice);
+      } else if (is20mlOn && Number(newProduct.price20mlOffer) > 0) {
+        fallbackOfferPrice = Number(newProduct.price20mlOffer);
+        fallbackOrigPrice = Number(newProduct.price20mlOrig || fallbackOfferPrice);
+      } else if (is50mlOn && Number(newProduct.price50mlOffer) > 0) {
+        fallbackOfferPrice = Number(newProduct.price50mlOffer);
+        fallbackOrigPrice = Number(newProduct.price50mlOrig || fallbackOfferPrice);
+      }
+    } else if (isCombo) {
+      fallbackOfferPrice = Number(newProduct.comboPrice || 0);
+      fallbackOrigPrice = Number(newProduct.comboOrigPrice || fallbackOfferPrice);
+    } else {
+      fallbackOfferPrice = Number(newProduct.price3mlOffer || 0);
+      fallbackOrigPrice = Number(newProduct.price3mlOrig || fallbackOfferPrice);
+    }
+
+    const sequenceOrder = (newProduct.sequenceOrder !== '' && newProduct.sequenceOrder != null && !isNaN(Number(newProduct.sequenceOrder)))
+      ? Math.max(1, parseInt(newProduct.sequenceOrder, 10))
+      : null;
 
     const payload = {
       id,
@@ -1118,16 +1233,35 @@ export default function App() {
       category: finalCategories,
       image: mainImg,
       images: newProduct.images || [mainImg],
-      price3mlorig: price3mlOrig,
-      price3mloffer: price3mlOffer,
-      price6mlorig: price6mlOrig,
-      price6mloffer: price6mlOffer,
-      base_cost: newProduct.baseCost3ml !== '' && newProduct.baseCost3ml != null && newProduct.baseCost3ml === newProduct.baseCost6ml
-        ? Number(newProduct.baseCost3ml)
-        : null,
-      base_cost_3ml: newProduct.baseCost3ml === '' || newProduct.baseCost3ml == null ? null : Number(newProduct.baseCost3ml),
-      base_cost_6ml: newProduct.baseCost6ml === '' || newProduct.baseCost6ml == null ? null : Number(newProduct.baseCost6ml),
+      product_type: newProduct.productType || 'regular',
+      available_sizes: isPerfume ? enabledPerfumeSizes : (isCombo ? ['Combo'] : ['3ml', '6ml']),
+      price3mlorig: isPerfume ? fallbackOrigPrice : (isCombo ? fallbackOrigPrice : Number(newProduct.price3mlOrig || fallbackOfferPrice)),
+      price3mloffer: isPerfume ? fallbackOfferPrice : (isCombo ? fallbackOfferPrice : Number(newProduct.price3mlOffer || 0)),
+      price6mlorig: (isPerfume || isCombo) ? fallbackOrigPrice : Number(newProduct.price6mlOrig || newProduct.price6mlOffer || 0),
+      price6mloffer: (isPerfume || isCombo) ? fallbackOfferPrice : Number(newProduct.price6mlOffer || 0),
+      price10mlorig: is10mlOn && newProduct.price10mlOrig ? Number(newProduct.price10mlOrig) : (is10mlOn && newProduct.price10mlOffer ? Number(newProduct.price10mlOffer) : null),
+      price10mloffer: is10mlOn && newProduct.price10mlOffer ? Number(newProduct.price10mlOffer) : null,
+      price20mlorig: is20mlOn && newProduct.price20mlOrig ? Number(newProduct.price20mlOrig) : (is20mlOn && newProduct.price20mlOffer ? Number(newProduct.price20mlOffer) : null),
+      price20mloffer: is20mlOn && newProduct.price20mlOffer ? Number(newProduct.price20mlOffer) : null,
+      price50mlorig: is50mlOn && newProduct.price50mlOrig ? Number(newProduct.price50mlOrig) : (is50mlOn && newProduct.price50mlOffer ? Number(newProduct.price50mlOffer) : null),
+      price50mloffer: is50mlOn && newProduct.price50mlOffer ? Number(newProduct.price50mlOffer) : null,
+      base_cost: !isPerfume && newProduct.baseCost3ml !== '' && newProduct.baseCost3ml != null ? Number(newProduct.baseCost3ml) : null,
+      base_cost_3ml: !isPerfume && newProduct.baseCost3ml !== '' && newProduct.baseCost3ml != null ? Number(newProduct.baseCost3ml) : null,
+      base_cost_6ml: !isPerfume && newProduct.baseCost6ml !== '' && newProduct.baseCost6ml != null ? Number(newProduct.baseCost6ml) : null,
+      base_cost_10ml: is10mlOn && newProduct.baseCost10ml !== '' && newProduct.baseCost10ml != null ? Number(newProduct.baseCost10ml) : null,
+      base_cost_20ml: is20mlOn && newProduct.baseCost20ml !== '' && newProduct.baseCost20ml != null ? Number(newProduct.baseCost20ml) : null,
+      base_cost_50ml: is50mlOn && newProduct.baseCost50ml !== '' && newProduct.baseCost50ml != null ? Number(newProduct.baseCost50ml) : null,
+      stock_10ml: stock10ml,
+      stock_20ml: stock20ml,
+      stock_50ml: stock50ml,
+      is_out_of_stock_10ml: isOutOfStock10ml,
+      in_stock_10ml: !isOutOfStock10ml,
+      is_out_of_stock_20ml: isOutOfStock20ml,
+      in_stock_20ml: !isOutOfStock20ml,
+      is_out_of_stock_50ml: isOutOfStock50ml,
+      in_stock_50ml: !isOutOfStock50ml,
       inspired_by: newProduct.inspiredBy?.trim() || null,
+      sequence_order: sequenceOrder,
       description: formattedDesc,
       is_out_of_stock: Boolean(newProduct.isOutOfStock),
       in_stock: !newProduct.isOutOfStock,
@@ -1136,24 +1270,38 @@ export default function App() {
       is_out_of_stock_6ml: isOutOfStock6ml,
       in_stock_6ml: !isOutOfStock6ml,
       stock_3ml: stock3ml,
-      stock_6ml: stock6ml
+      stock_6ml: stock6ml,
+      seo_title: newProduct.seoTitle?.trim() || null,
+      seo_description: newProduct.seoDescription?.trim() || null,
+      faqs: Array.isArray(newProduct.faqs) && newProduct.faqs.length > 0
+        ? newProduct.faqs
+            .filter(f => f && f.question?.trim() && f.answer?.trim())
+            .map(f => ({ question: f.question.trim(), answer: f.answer.trim() }))
+        : []
     };
 
-    if (editingProduct) {
-      const { error } = await supabase.from('products').update(payload).eq('id', editingProduct.id);
-      if (!error) {
-        setEditingProduct(null);
-        resetProductForm();
-        setShowProductForm(false);
-        fetchProducts();
-      } else alert("Failed to update product: " + error.message);
-    } else {
-      const { error } = await supabase.from('products').insert([payload]);
-      if (!error) {
-        resetProductForm();
-        setShowProductForm(false);
-        fetchProducts();
-      } else alert("Failed to add product: " + error.message);
+    setSavingProduct(true);
+    try {
+      if (editingProduct) {
+        const { error } = await supabase.from('products').update(payload).eq('id', editingProduct.id);
+        if (!error) {
+          setEditingProduct(null);
+          resetProductForm();
+          setShowProductForm(false);
+          fetchProducts();
+        } else alert("Failed to update product: " + error.message);
+      } else {
+        const { error } = await supabase.from('products').insert([payload]);
+        if (!error) {
+          resetProductForm();
+          setShowProductForm(false);
+          fetchProducts();
+        } else alert("Failed to add product: " + error.message);
+      }
+    } catch (err) {
+      alert("Error saving product: " + err.message);
+    } finally {
+      setSavingProduct(false);
     }
   };
 
@@ -1179,8 +1327,50 @@ export default function App() {
       isOutOfStock3ml: false,
       isOutOfStock6ml: false,
       stock3ml: '',
-      stock6ml: ''
+      stock6ml: '',
+      sequenceOrder: '',
+      perfumeSizes: { '10ml': false, '20ml': false, '50ml': true },
+      price10mlOrig: '',
+      price10mlOffer: '',
+      baseCost10ml: '',
+      stock10ml: '',
+      isOutOfStock10ml: false,
+      price20mlOrig: '',
+      price20mlOffer: '',
+      baseCost20ml: '',
+      stock20ml: '',
+      isOutOfStock20ml: false,
+      price50mlOrig: '',
+      price50mlOffer: '',
+      baseCost50ml: '',
+      stock50ml: '',
+      isOutOfStock50ml: false,
+      seoTitle: '',
+      seoDescription: '',
+      faqs: []
     });
+  };
+
+  const handleUpdateSequenceOrder = async (productId, newSequence) => {
+    const seq = (newSequence === '' || newSequence === null || isNaN(Number(newSequence)))
+      ? null
+      : Math.max(1, parseInt(newSequence, 10));
+
+    const { error } = await supabase
+      .from('products')
+      .update({ sequence_order: seq })
+      .eq('id', productId);
+
+    if (error) {
+      alert("Failed to update sequence order: " + error.message);
+      return false;
+    } else {
+      setProducts(prev => {
+        const updated = prev.map(p => p.id === productId ? { ...p, sequence_order: seq } : p);
+        return sortProductsBySequence(updated);
+      });
+      return true;
+    }
   };
 
   const handleDeleteProduct = async (id) => {
@@ -2392,12 +2582,14 @@ export default function App() {
                 newProduct={newProduct}
                 setNewProduct={setNewProduct}
                 handleAddProduct={handleAddProduct}
+                savingProduct={savingProduct}
                 categories={categories}
                 uploading={uploading}
                 handleImageUpload={handleImageUpload}
                 handleImageDelete={handleImageDelete}
                 handleToggleStock={handleToggleStock}
                 handleDeleteProduct={handleDeleteProduct}
+                handleUpdateSequenceOrder={handleUpdateSequenceOrder}
               />
             )}
 

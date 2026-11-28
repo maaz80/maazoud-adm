@@ -312,6 +312,7 @@ export const filterRtoDeliveredOrdersByDate = (allRtoDeliveredList, filterType, 
 };
 
 export const COMBO_PRODUCT_MARKER = '<!-- product-type:combo -->';
+export const PERFUME_PRODUCT_MARKER = '<!-- product-type:perfume -->';
 const viteEnv = import.meta.env || {};
 export const API_BASE = viteEnv.VITE_API_BASE_URL || (viteEnv.DEV ? '' : 'https://maazoud.vercel.app');
 
@@ -361,11 +362,25 @@ export const getLeadWhatsAppLink = (lead) => {
   return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
 };
 
-export const isComboProduct = (product) => String(product?.description || '').includes(COMBO_PRODUCT_MARKER);
+export const isComboProduct = (product) => String(product?.description || '').includes(COMBO_PRODUCT_MARKER) || product?.product_type === 'combo';
+
+export const isPerfumeProduct = (product) => {
+  return String(product?.description || '').includes(PERFUME_PRODUCT_MARKER) ||
+    product?.product_type === 'perfume' ||
+    ((product?.price10mloffer != null || product?.price20mloffer != null || product?.price50mloffer != null) &&
+      (product?.price3mloffer == null || Number(product?.price3mloffer) === 0));
+};
+
+export const getProductType = (product) => {
+  if (isPerfumeProduct(product)) return 'perfume';
+  if (isComboProduct(product)) return 'combo';
+  return 'regular';
+};
 
 export const cleanProductDescription = (description = '') => {
   if (!description) return '';
   let str = String(description).replace(/<!-- product-type:combo -->/gi, '');
+  str = str.replace(/<!-- product-type:perfume -->/gi, '');
   str = str.replace(/\[object Object\]/gi, '');
   str = str.replace(/<p[^>]*>\s*(?:<strong[^>]*>)?\s*Combo includes:[\s\S]*?<\/p>/gi, '');
   str = str.replace(/<div[^>]*>\s*(?:<strong[^>]*>)?\s*Combo includes:[\s\S]*?<\/div>/gi, '');
@@ -383,18 +398,123 @@ export const extractComboItems = (description = '') => {
 };
 
 export const withProductTypeMarker = (description = '', productType = 'regular') => {
-  const cleanDescription = cleanProductDescription(description || '<p>Premium pure attar formulation.</p>');
-  return productType === 'combo' ? `${COMBO_PRODUCT_MARKER}${cleanDescription}` : cleanDescription;
+  const cleanDescription = cleanProductDescription(description || '<p>Premium pure fragrance formulation.</p>');
+  if (productType === 'combo') return `${COMBO_PRODUCT_MARKER}${cleanDescription}`;
+  if (productType === 'perfume') return `${PERFUME_PRODUCT_MARKER}${cleanDescription}`;
+  return cleanDescription;
 };
 
 export const buildProductDescription = (description = '', productType = 'regular', comboItems = []) => {
-  const cleanDescription = cleanProductDescription(description || '<p>Premium pure attar formulation.</p>');
+  const cleanDescription = cleanProductDescription(description || '<p>Premium pure fragrance formulation.</p>');
+  if (productType === 'perfume') {
+    return `${PERFUME_PRODUCT_MARKER}${cleanDescription}`;
+  }
   if (productType !== 'combo') return cleanDescription;
   const normalizedItems = (comboItems || []).filter(Boolean);
   const comboText = normalizedItems.length > 0 ? normalizedItems.join(', ') : '3 unique attars';
   const comboHtml = `<p><strong>Combo includes:</strong> ${comboText}</p>`;
   const body = `${cleanDescription}${cleanDescription ? ' ' : ''}${comboHtml}`.trim();
   return `${COMBO_PRODUCT_MARKER}${body}`;
+};
+
+export const getAvailableSizes = (product) => {
+  if (!product) return ["3ml", "6ml"];
+  if (isPerfumeProduct(product)) {
+    if (Array.isArray(product.available_sizes) && product.available_sizes.length > 0) {
+      return product.available_sizes;
+    }
+    const sizes = [];
+    if (product.price10mloffer != null && Number(product.price10mloffer) > 0) sizes.push("10ml");
+    if (product.price20mloffer != null && Number(product.price20mloffer) > 0) sizes.push("20ml");
+    if (product.price50mloffer != null && Number(product.price50mloffer) > 0) sizes.push("50ml");
+    return sizes.length > 0 ? sizes : ["50ml"];
+  }
+  if (isComboProduct(product)) {
+    return ["Combo"];
+  }
+  return ["3ml", "6ml"];
+};
+
+export const getSizePrice = (product, size) => {
+  if (!product) return 0;
+  const s = String(size || "").toLowerCase();
+  if (s === "10ml") {
+    return Number(product.price10mloffer || 0);
+  }
+  if (s === "20ml") {
+    return Number(product.price20mloffer || 0);
+  }
+  if (s === "50ml") {
+    return Number(product.price50mloffer || 0);
+  }
+  if (s === "6ml") {
+    const p6 = Number(product.price6mloffer || 0);
+    if (p6 > 0) return p6;
+    const p3 = Number(product.price3mloffer || product.price || 0);
+    return p3 > 0 ? Math.round(p3 * 1.8) : 0;
+  }
+  return Number(product.price3mloffer || product.price || 0);
+};
+
+export const getSizePrices = (product, size) => {
+  if (!product) return { offer: 0, orig: 0 };
+  const s = String(size || "").toLowerCase();
+  if (s === "10ml") {
+    const offer = Number(product.price10mloffer || 0);
+    const orig = Number(product.price10mlorig || offer);
+    return { offer, orig };
+  }
+  if (s === "20ml") {
+    const offer = Number(product.price20mloffer || 0);
+    const orig = Number(product.price20mlorig || offer);
+    return { offer, orig };
+  }
+  if (s === "50ml") {
+    const offer = Number(product.price50mloffer || 0);
+    const orig = Number(product.price50mlorig || offer);
+    return { offer, orig };
+  }
+  if (s === "6ml") {
+    const offer = Number(product.price6mloffer || 0);
+    const orig = Number(product.price6mlorig || (offer > 0 ? offer : 0));
+    return { offer, orig };
+  }
+  const offer = Number(product.price3mloffer || product.price || 0);
+  const orig = Number(product.price3mlorig || product.originalPrice || offer);
+  return { offer, orig };
+};
+
+export const getSizeStock = (product, size) => {
+  if (!product) return null;
+  const s = String(size || "").toLowerCase();
+  if (s === "10ml") return product.stock_10ml;
+  if (s === "20ml") return product.stock_20ml;
+  if (s === "50ml") return product.stock_50ml;
+  if (s === "6ml") return product.stock_6ml;
+  return product.stock_3ml;
+};
+
+export const isSizeOutOfStock = (product, size) => {
+  if (!product) return false;
+  if (Boolean(product.is_out_of_stock || product.in_stock === false)) return true;
+  const s = String(size || "").toLowerCase();
+  const stock = getSizeStock(product, s);
+  if (stock != null && Number(stock) <= 0) return true;
+  if (s === "10ml") return Boolean(product.is_out_of_stock_10ml || product.in_stock_10ml === false);
+  if (s === "20ml") return Boolean(product.is_out_of_stock_20ml || product.in_stock_20ml === false);
+  if (s === "50ml") return Boolean(product.is_out_of_stock_50ml || product.in_stock_50ml === false);
+  if (s === "6ml") return Boolean(product.is_out_of_stock_6ml || product.in_stock_6ml === false);
+  return Boolean(product.is_out_of_stock_3ml || product.in_stock_3ml === false);
+};
+
+export const getBaseCost = (product, size) => {
+  if (!product) return 0;
+  const s = String(size || '').toLowerCase();
+  if (s === '10ml') return product.base_cost_10ml ?? product.base_cost ?? 120;
+  if (s === '20ml') return product.base_cost_20ml ?? product.base_cost ?? 220;
+  if (s === '50ml') return product.base_cost_50ml ?? product.base_cost ?? 350;
+  if (s === '6ml') return product.base_cost_6ml ?? product.base_cost ?? 156;
+  return product.base_cost_3ml ?? product.base_cost ?? 100;
 };
 
 export const calculateOrderProfit = (order, productsList) => {
@@ -413,8 +533,22 @@ export const calculateOrderProfit = (order, productsList) => {
     const product = (productsList || []).find(p => String(p.id) === String(prodId));
     const qty = parseInt(item.quantity) || 1;
     const size = String(item.selectedSize || '3ml').toLowerCase();
-    const costKey = size === '6ml' ? 'base_cost_6ml' : 'base_cost_3ml';
-    const hasVariantCosts = product && ('base_cost_3ml' in product || 'base_cost_6ml' in product);
+    const costKey = size === '10ml'
+      ? 'base_cost_10ml'
+      : size === '20ml'
+      ? 'base_cost_20ml'
+      : size === '50ml'
+      ? 'base_cost_50ml'
+      : size === '6ml'
+      ? 'base_cost_6ml'
+      : 'base_cost_3ml';
+    const hasVariantCosts = product && (
+      'base_cost_3ml' in product ||
+      'base_cost_6ml' in product ||
+      'base_cost_10ml' in product ||
+      'base_cost_20ml' in product ||
+      'base_cost_50ml' in product
+    );
     
     let unitCost = 100;
     if (hasVariantCosts && product[costKey] !== undefined && product[costKey] !== null && !isNaN(Number(product[costKey]))) {
@@ -425,6 +559,12 @@ export const calculateOrderProfit = (order, productsList) => {
       unitCost = 177;
     } else if (size === '6ml') {
       unitCost = 156;
+    } else if (size === '10ml') {
+      unitCost = 120;
+    } else if (size === '20ml') {
+      unitCost = 220;
+    } else if (size === '50ml') {
+      unitCost = 450;
     } else {
       unitCost = 100;
     }
@@ -710,4 +850,31 @@ export const getRepeatLabel = (orderIndex) => {
   if (orderIndex === 2) return 'Repeat-2nd';
   if (orderIndex === 3) return 'Repeat-3rd';
   return `Repeat-${orderIndex}th`;
+};
+
+export const sortProductsBySequence = (items) => {
+  if (!items || !Array.isArray(items)) return [];
+  const sequenced = [];
+  const unsequenced = [];
+
+  items.forEach(p => {
+    const rawSeq = p?.sequence_order ?? p?.sequenceOrder;
+    if (rawSeq !== null && rawSeq !== undefined && rawSeq !== '' && !isNaN(Number(rawSeq))) {
+      sequenced.push({ ...p, _seq: Number(rawSeq) });
+    } else {
+      unsequenced.push(p);
+    }
+  });
+
+  sequenced.sort((a, b) => {
+    if (a._seq !== b._seq) return a._seq - b._seq;
+    return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+  });
+
+  unsequenced.sort((a, b) => {
+    return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+  });
+
+  const cleanedSequenced = sequenced.map(({ _seq, ...rest }) => rest);
+  return [...cleanedSequenced, ...unsequenced];
 };

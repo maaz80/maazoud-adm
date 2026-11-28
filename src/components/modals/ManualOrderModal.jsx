@@ -1,4 +1,5 @@
 import React from 'react';
+import { getAvailableSizes, getSizePrice, getBaseCost } from '../../utils/helpers';
 
 export default function ManualOrderModal({
   showManualOrderModal,
@@ -77,36 +78,66 @@ export default function ManualOrderModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-[10px] font-bold text-stone-700 uppercase tracking-wider mb-1">
-                Select Product *
-              </label>
-              <select
-                value={manualSelectedProductId}
-                onChange={(e) => setManualSelectedProductId(e.target.value)}
-                className="w-full bg-stone-50 border border-stone-200 rounded px-3 py-2 text-xs focus:ring-1 focus:ring-[#8c6239] focus:outline-none"
-              >
-                <option value="">-- Select Product --</option>
-                {products.map(p => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-[10px] font-bold text-stone-700 uppercase tracking-wider mb-1">
-                Size
-              </label>
-              <select
-                value={manualSelectedSize}
-                onChange={(e) => setManualSelectedSize(e.target.value)}
-                className="w-full bg-stone-50 border border-stone-200 rounded px-3 py-2 text-xs focus:ring-1 focus:ring-[#8c6239] focus:outline-none"
-              >
-                <option value="3ml">3ml Bottle</option>
-                <option value="6ml">6ml Bottle</option>
-              </select>
-            </div>
-          </div>
+          {(() => {
+            const selectedProduct = products.find(p => p.id === manualSelectedProductId);
+            const availableSizes = selectedProduct ? getAvailableSizes(selectedProduct) : ['3ml', '6ml'];
+
+            return (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] font-bold text-stone-700 uppercase tracking-wider mb-1">
+                    Select Product *
+                  </label>
+                  <select
+                    value={manualSelectedProductId}
+                    onChange={(e) => {
+                      const prodId = e.target.value;
+                      setManualSelectedProductId(prodId);
+                      const prod = products.find(p => p.id === prodId);
+                      if (prod) {
+                        const sizes = getAvailableSizes(prod);
+                        const initialSize = sizes[0] || '3ml';
+                        setManualSelectedSize(initialSize);
+                        const offerPrice = getSizePrice(prod, initialSize);
+                        setManualSellingPrice(offerPrice ? String(offerPrice) : '');
+                        const baseCost = getBaseCost(prod, initialSize);
+                        setManualBaseCost(baseCost ? String(baseCost) : '');
+                      }
+                    }}
+                    className="w-full bg-stone-50 border border-stone-200 rounded px-3 py-2 text-xs focus:ring-1 focus:ring-[#8c6239] focus:outline-none"
+                  >
+                    <option value="">-- Select Product --</option>
+                    {products.map(p => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-stone-700 uppercase tracking-wider mb-1">
+                    Size
+                  </label>
+                  <select
+                    value={manualSelectedSize}
+                    onChange={(e) => {
+                      const newSize = e.target.value;
+                      setManualSelectedSize(newSize);
+                      if (selectedProduct) {
+                        const offerPrice = getSizePrice(selectedProduct, newSize);
+                        if (offerPrice) setManualSellingPrice(String(offerPrice));
+                        const baseCost = getBaseCost(selectedProduct, newSize);
+                        if (baseCost) setManualBaseCost(String(baseCost));
+                      }
+                    }}
+                    className="w-full bg-stone-50 border border-stone-200 rounded px-3 py-2 text-xs focus:ring-1 focus:ring-[#8c6239] focus:outline-none"
+                  >
+                    {availableSizes.map(sz => (
+                      <option key={sz} value={sz}>{sz} Bottle</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>

@@ -1,10 +1,26 @@
 import React, { useState } from 'react';
 import { FiCheckCircle, FiRepeat } from 'react-icons/fi';
-import { getWhatsAppLink, getCourierTrackingUrl, isDeliveryExceptionOrder, getRepeatLabel } from '../../utils/helpers';
+import {
+  getWhatsAppLink,
+  getCourierTrackingUrl,
+  isDeliveryExceptionOrder,
+  getRepeatLabel,
+  getAvailableSizes,
+  getSizePrice,
+  getSizeStock,
+  isSizeOutOfStock
+} from '../../utils/helpers';
 import { supabase } from '../../utils/supabase';
 
 const isVariantAvailable = (product, size) => {
   if (!product) return false;
+  const price = getSizePrice(product, size);
+  const stock = getSizeStock(product, size);
+  const isOutOfStock = isSizeOutOfStock(product, size);
+  return price > 0 && !product.is_out_of_stock && product.in_stock !== false && !isOutOfStock && (stock == null || Number(stock) > 0);
+};
+
+const _oldIsVariantAvailable = (product, size) => {
   const is6ml = size === '6ml';
   const price = Number(is6ml ? product.price6mloffer : product.price3mloffer) || 0;
   const stock = is6ml ? product.stock_6ml : product.stock_3ml;
@@ -80,9 +96,9 @@ export default function OrderDetailsModal({
     && !selectedOrder.shiprocket_order_id
     && !selectedOrder.shiprocket_shipment_id
     && !selectedOrder.shipment_details?.zipypost_awb;
-  const addableProducts = products.filter(product => isVariantAvailable(product, '3ml') || isVariantAvailable(product, '6ml'));
+  const addableProducts = products.filter(product => getAvailableSizes(product).some(sz => isVariantAvailable(product, sz)));
   const selectedProduct = addableProducts.find(product => String(product.id) === String(productToAdd));
-  const selectedSizeStock = sizeToAdd === '6ml' ? selectedProduct?.stock_6ml : selectedProduct?.stock_3ml;
+  const selectedSizeStock = selectedProduct ? getSizeStock(selectedProduct, sizeToAdd) : null;
   const selectedVariantAvailable = isVariantAvailable(selectedProduct, sizeToAdd);
   const courierStatusForDisplay = String(
     selectedOrder.shipment_details?.zipypost_status
@@ -158,7 +174,7 @@ export default function OrderDetailsModal({
       return;
     }
 
-    const price = Number(sizeToAdd === '6ml' ? selectedProduct.price6mloffer : selectedProduct.price3mloffer) || 0;
+    const price = Number(getSizePrice(selectedProduct, sizeToAdd)) || 0;
     const productItem = {
       cartItemId: `admin-${selectedProduct.id}-${sizeToAdd}-${Date.now()}`,
       product: { id: selectedProduct.id, name: selectedProduct.name, image: selectedProduct.image || '' },
@@ -405,14 +421,24 @@ export default function OrderDetailsModal({
                 <select value={productToAdd} onChange={event => {
                   const product = addableProducts.find(option => String(option.id) === event.target.value);
                   setProductToAdd(event.target.value);
-                  setSizeToAdd(isVariantAvailable(product, '3ml') ? '3ml' : '6ml');
+                  if (product) {
+                    const sizes = getAvailableSizes(product);
+                    const firstAvail = sizes.find(sz => isVariantAvailable(product, sz)) || sizes[0] || '3ml';
+                    setSizeToAdd(firstAvail);
+                  }
                 }} disabled={!canAddProducts || addingProduct} className="sm:col-span-2 border border-stone-200 rounded px-2 py-2 text-xs bg-white">
                   <option value="">Select available product</option>
                   {addableProducts.map(product => <option key={product.id} value={product.id}>{product.name}</option>)}
                 </select>
                 <select value={sizeToAdd} onChange={event => setSizeToAdd(event.target.value)} disabled={!selectedProduct || addingProduct} className="border border-stone-200 rounded px-2 py-2 text-xs bg-white">
-                  <option value="3ml" disabled={!isVariantAvailable(selectedProduct, '3ml')}>3ml — Rs. {selectedProduct?.price3mloffer || 0}</option>
-                  <option value="6ml" disabled={!isVariantAvailable(selectedProduct, '6ml')}>6ml — Rs. {selectedProduct?.price6mloffer || 0}</option>
+                  {selectedProduct ? getAvailableSizes(selectedProduct).map(sz => (
+                    <option key={sz} value={sz} disabled={!isVariantAvailable(selectedProduct, sz)}>
+                      {sz} — Rs. {getSizePrice(selectedProduct, sz)}
+                    </option>
+                  )) : (
+                    <option value="">No sizes</option>
+                  )}
+
                 </select>
                 <input type="number" min="1" max={selectedSizeStock == null ? undefined : selectedSizeStock} value={quantityToAdd} onChange={event => setQuantityToAdd(event.target.value)} disabled={!selectedProduct || addingProduct} className="border border-stone-200 rounded px-2 py-2 text-xs" aria-label="Quantity to add" />
                 <div className="sm:col-span-4 flex items-center justify-between gap-2">
