@@ -460,8 +460,8 @@ export default function ProductsView({
                         }}
                         className="w-full text-xs text-stone-600 border border-stone-200 rounded p-2 bg-white cursor-pointer focus:outline-none file:mr-3 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-[10px] file:font-bold file:uppercase file:bg-stone-900 file:text-white hover:file:bg-[#8c6239] file:cursor-pointer"
                       />
-                      <p className="text-[9px] text-stone-400">
-                        Tip: Shoot or export in vertical (9:16) format for the best full-screen mobile reel experience.
+                      <p className="text-[9px] text-[#8c6239] font-medium">
+                        ✨ Best Quality: Shoot or export in vertical (9:16) .mp4 format. Yeh video website par scroll karne par bina kisi Instagram branding ya likes ke automatic inline play hogi!
                       </p>
                     </div>
                   ) : (
@@ -477,7 +477,7 @@ export default function ProductsView({
                         className="w-full bg-white border border-stone-200 rounded p-2 text-xs focus:ring-1 focus:ring-[#8c6239] focus:outline-none"
                       />
                       <p className="text-[9px] text-stone-400">
-                        Paste an Instagram Reel link or direct CDN MP4 link. The customer will watch it directly inside the Maaz Oud player.
+                        Instagram Reel ya direct video link paste karein. (Cleanest inline auto-play bina kisi Insta chrome ke liye upar &quot;Upload Video File&quot; tab use karein).
                       </p>
                     </div>
                   )}
