@@ -167,9 +167,12 @@ export default function App() {
     isOutOfStock50ml: false,
     seoTitle: '',
     seoDescription: '',
+    videoUrl: '',
+    videoThumbnail: '',
     faqs: []
   });
   const [uploading, setUploading] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
   const [savingProduct, setSavingProduct] = useState(false);
 
   const [selectedOrder, setSelectedOrder] = useState(null);
@@ -1003,6 +1006,47 @@ export default function App() {
     }
   };
 
+  // Video Upload Helper (Shorts / Reels / Making Video)
+  const handleVideoUpload = async (file) => {
+    if (!file) return null;
+    if (file.size > 60 * 1024 * 1024) {
+      alert("Video file size is larger than 60MB. Please upload a short vertical video under 60MB for fast mobile loading.");
+      return null;
+    }
+    setUploadingVideo(true);
+    try {
+      const originalName = file.name || "packaging-video";
+      const lastDotIndex = originalName.lastIndexOf('.');
+      const baseName = lastDotIndex !== -1 ? originalName.substring(0, lastDotIndex) : originalName;
+      const fileExt = (lastDotIndex !== -1 ? originalName.substring(lastDotIndex + 1) : 'mp4').toLowerCase();
+
+      const sanitizedBase = baseName
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, '-')
+        .replace(/(^-|-$)+/g, '') || 'packaging-video';
+
+      const fileName = `${sanitizedBase}-${Date.now()}.${fileExt}`;
+      const filePath = `videos/${fileName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('maazoud')
+        .upload(filePath, file, { upsert: true, contentType: file.type || 'video/mp4' });
+
+      if (uploadError) throw uploadError;
+
+      const { data } = supabase.storage
+        .from('maazoud')
+        .getPublicUrl(filePath);
+
+      return data.publicUrl;
+    } catch (err) {
+      alert("Video Upload Failed: " + err.message);
+      return null;
+    } finally {
+      setUploadingVideo(false);
+    }
+  };
+
   const handleImageDelete = async (url) => {
     if (!url) return;
     try {
@@ -1273,6 +1317,8 @@ export default function App() {
       stock_6ml: stock6ml,
       seo_title: newProduct.seoTitle?.trim() || null,
       seo_description: newProduct.seoDescription?.trim() || null,
+      video_url: newProduct.videoUrl?.trim() || null,
+      video_thumbnail: newProduct.videoThumbnail?.trim() || null,
       faqs: Array.isArray(newProduct.faqs) && newProduct.faqs.length > 0
         ? newProduct.faqs
             .filter(f => f && f.question?.trim() && f.answer?.trim())
@@ -1347,6 +1393,8 @@ export default function App() {
       isOutOfStock50ml: false,
       seoTitle: '',
       seoDescription: '',
+      videoUrl: '',
+      videoThumbnail: '',
       faqs: []
     });
   };
@@ -2585,7 +2633,9 @@ export default function App() {
                 savingProduct={savingProduct}
                 categories={categories}
                 uploading={uploading}
+                uploadingVideo={uploadingVideo}
                 handleImageUpload={handleImageUpload}
+                handleVideoUpload={handleVideoUpload}
                 handleImageDelete={handleImageDelete}
                 handleToggleStock={handleToggleStock}
                 handleDeleteProduct={handleDeleteProduct}

@@ -98,14 +98,19 @@ export default function ProductsView({
   savingProduct = false,
   categories,
   uploading,
+  uploadingVideo = false,
   handleImageUpload,
+  handleVideoUpload,
   handleImageDelete,
   handleToggleStock,
   handleDeleteProduct,
   handleUpdateSequenceOrder
 }) {
+  const [videoInputTab, setVideoInputTab] = useState('upload');
+
   const handleOpenAddModal = () => {
     setEditingProduct(null);
+    setVideoInputTab('upload');
     setNewProduct({
       name: '',
       category: [],
@@ -147,6 +152,8 @@ export default function ProductsView({
       isOutOfStock50ml: false,
       seoTitle: '',
       seoDescription: '',
+      videoUrl: '',
+      videoThumbnail: '',
       faqs: []
     });
     setShowProductForm(true);
@@ -378,6 +385,198 @@ export default function ProductsView({
                       Add
                     </button>
                   </div>
+                </div>
+              </div>
+            </div>
+
+            {/* PRODUCT PACKAGING / MAKING VIDEO (VERTICAL SHORTS / REELS) */}
+            <div className="md:col-span-3 space-y-3 pt-3 border-t border-stone-200">
+              <div className="flex items-center justify-between">
+                <div>
+                  <label className="block text-[11px] font-bold text-stone-800 uppercase tracking-wider flex items-center gap-1.5">
+                    <span className="text-sm">🎬</span> Product Packaging / Making Video
+                    <span className="bg-amber-100 text-amber-800 text-[9px] font-bold px-1.5 py-0.5 rounded tracking-normal normal-case">
+                      Vertical (9:16 Reel/Short)
+                    </span>
+                  </label>
+                  <p className="text-[10px] text-stone-500 mt-0.5">
+                    Upload a vertical video of packaging/making, or paste an Instagram Reel URL. Plays inside the site without redirecting.
+                  </p>
+                </div>
+                {(newProduct.videoUrl || newProduct.videoThumbnail) && (
+                  <button
+                    type="button"
+                    onClick={() => setNewProduct({ ...newProduct, videoUrl: '', videoThumbnail: '' })}
+                    className="text-[10px] text-red-600 hover:text-red-700 font-bold uppercase tracking-wider cursor-pointer transition-colors"
+                  >
+                    Clear Video & Poster
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 p-4 bg-stone-50/90 rounded-lg border border-stone-200">
+                {/* Left Column: Upload or Link Inputs (8 cols) */}
+                <div className="md:col-span-8 space-y-3">
+                  {/* Tab toggle: Direct Upload vs Instagram / URL */}
+                  <div className="flex gap-2 p-1 bg-stone-200/70 rounded-md w-fit">
+                    <button
+                      type="button"
+                      onClick={() => setVideoInputTab('upload')}
+                      className={`px-3 py-1 text-xs font-bold rounded transition-all cursor-pointer ${
+                        videoInputTab === 'upload' ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600 hover:text-stone-900'
+                      }`}
+                    >
+                      Upload Video File (.mp4)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVideoInputTab('url')}
+                      className={`px-3 py-1 text-xs font-bold rounded transition-all cursor-pointer ${
+                        videoInputTab === 'url' ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600 hover:text-stone-900'
+                      }`}
+                    >
+                      Instagram Reel / Video URL
+                    </button>
+                  </div>
+
+                  {videoInputTab === 'upload' ? (
+                    <div className="space-y-1.5">
+                      <label className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider flex items-center justify-between">
+                        <span>Choose Video File (.mp4, .webm, .mov)</span>
+                        {uploadingVideo && <span className="text-[#8c6239] font-bold animate-pulse">⏳ Uploading video... please wait</span>}
+                      </label>
+                      <input
+                        type="file"
+                        accept="video/mp4,video/webm,video/quicktime,video/*"
+                        disabled={uploadingVideo}
+                        onChange={async (e) => {
+                          const file = e.target.files[0];
+                          if (file) {
+                            const url = await handleVideoUpload(file);
+                            if (url) {
+                              setNewProduct({ ...newProduct, videoUrl: url });
+                            }
+                          }
+                        }}
+                        className="w-full text-xs text-stone-600 border border-stone-200 rounded p-2 bg-white cursor-pointer focus:outline-none file:mr-3 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-[10px] file:font-bold file:uppercase file:bg-stone-900 file:text-white hover:file:bg-[#8c6239] file:cursor-pointer"
+                      />
+                      <p className="text-[9px] text-stone-400">
+                        Tip: Shoot or export in vertical (9:16) format for the best full-screen mobile reel experience.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <label className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider">
+                        Instagram Reel / Video URL
+                      </label>
+                      <input
+                        type="url"
+                        value={newProduct.videoUrl || ''}
+                        onChange={(e) => setNewProduct({ ...newProduct, videoUrl: e.target.value.trim() })}
+                        placeholder="e.g. https://www.instagram.com/reel/C8XYZ123/ or https://.../video.mp4"
+                        className="w-full bg-white border border-stone-200 rounded p-2 text-xs focus:ring-1 focus:ring-[#8c6239] focus:outline-none"
+                      />
+                      <p className="text-[9px] text-stone-400">
+                        Paste an Instagram Reel link or direct CDN MP4 link. The customer will watch it directly inside the Maaz Oud player.
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Video Poster Thumbnail Upload */}
+                  <div className="pt-2 border-t border-stone-200/60 space-y-2">
+                    <label className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider flex items-center justify-between">
+                      <span>Video Poster Thumbnail (Shown on card before user taps play)</span>
+                      {uploading && <span className="text-[#8c6239] font-bold text-[9px] animate-pulse">Uploading thumbnail...</span>}
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={uploading}
+                          onChange={async (e) => {
+                            const file = e.target.files[0];
+                            if (file) {
+                              const url = await handleImageUpload(file, 'videos/thumbnails');
+                              if (url) {
+                                setNewProduct({ ...newProduct, videoThumbnail: url });
+                              }
+                            }
+                          }}
+                          className="w-full text-xs text-stone-600 border border-stone-200 rounded p-1.5 bg-white cursor-pointer focus:outline-none file:mr-2 file:py-0.5 file:px-2 file:rounded file:border-0 file:text-[9px] file:font-bold file:uppercase file:bg-stone-100 file:text-stone-700 hover:file:bg-stone-200 file:cursor-pointer"
+                        />
+                      </div>
+                      <div className="flex gap-1.5">
+                        <input
+                          type="text"
+                          value={newProduct.videoThumbnail || ''}
+                          onChange={(e) => setNewProduct({ ...newProduct, videoThumbnail: e.target.value.trim() })}
+                          placeholder="Or paste thumbnail image URL..."
+                          className="flex-1 bg-white border border-stone-200 rounded p-1.5 text-xs focus:ring-1 focus:ring-[#8c6239] focus:outline-none"
+                        />
+                        {newProduct.videoThumbnail && (
+                          <button
+                            type="button"
+                            onClick={() => setNewProduct({ ...newProduct, videoThumbnail: '' })}
+                            className="px-2 text-xs text-red-500 hover:text-red-700 cursor-pointer"
+                            title="Remove thumbnail"
+                          >
+                            &times;
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right Column: Live Vertical 9:16 Preview (4 cols) */}
+                <div className="md:col-span-4 flex flex-col items-center justify-center p-2.5 bg-white rounded-md border border-stone-200/80 min-h-[220px]">
+                  {newProduct.videoUrl || newProduct.videoThumbnail ? (
+                    <div className="relative w-28 aspect-[9/16] rounded-lg overflow-hidden border border-stone-300 shadow-md bg-stone-900 flex items-center justify-center group">
+                      {newProduct.videoThumbnail ? (
+                        <img
+                          src={newProduct.videoThumbnail}
+                          alt="Video Thumbnail"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : newProduct.videoUrl && newProduct.videoUrl.endsWith('.mp4') ? (
+                        <video
+                          src={newProduct.videoUrl}
+                          className="w-full h-full object-cover"
+                          muted
+                          playsInline
+                        />
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center p-2 text-center text-stone-400 bg-stone-900">
+                          <span className="text-xl mb-1">🎬</span>
+                          <span className="text-[8px] font-bold uppercase tracking-wider text-stone-300">
+                            {newProduct.videoUrl?.includes('instagram.com') ? 'Instagram Reel' : 'Video Configured'}
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Play Badge Overlay */}
+                      <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
+                        <div className="w-8 h-8 rounded-full bg-white/95 text-[#8c6239] flex items-center justify-center shadow-lg transform group-hover:scale-110 transition-transform">
+                          <span className="text-xs ml-0.5">▶</span>
+                        </div>
+                      </div>
+
+                      <span className="absolute bottom-1 inset-x-1 bg-black/75 text-white text-[7px] font-bold uppercase tracking-wider py-0.5 text-center rounded">
+                        Vertical 9:16 Preview
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="text-center p-4 text-stone-400 space-y-1.5">
+                      <div className="w-10 h-10 mx-auto rounded-full bg-stone-100 flex items-center justify-center text-stone-400 text-lg">
+                        📱
+                      </div>
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-stone-500">No Video Added</div>
+                      <p className="text-[9px] text-stone-400 max-w-[130px] mx-auto">
+                        Upload a video or enter Reel URL to see 9:16 vertical preview.
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -1248,6 +1447,8 @@ export default function ProductsView({
                             sequenceOrder: prod.sequence_order == null ? '' : String(prod.sequence_order),
                             seoTitle: prod.seo_title || '',
                             seoDescription: prod.seo_description || '',
+                            videoUrl: prod.video_url || '',
+                            videoThumbnail: prod.video_thumbnail || '',
                             faqs: Array.isArray(prod.faqs)
                               ? prod.faqs
                               : (typeof prod.faqs === 'string' && prod.faqs.trim()
