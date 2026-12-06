@@ -878,3 +878,31 @@ export const sortProductsBySequence = (items) => {
   const cleanedSequenced = sequenced.map(({ _seq, ...rest }) => rest);
   return [...cleanedSequenced, ...unsequenced];
 };
+
+/**
+ * Return true if an order has an active ZipyPost shipment that still needs syncing.
+ * Skips Cancelled, Lost, Delivered, and RTO Delivered shipments.
+ */
+export const shouldSyncZipyOrder = (order) => {
+  const awb = order?.shipment_details?.zipypost_awb;
+  if (!awb) return false;
+
+  const orderStatus = getOrderStatus(order);
+  if (orderStatus === 'Cancelled' || orderStatus === 'Delivered') return false;
+  if ((orderStatus === 'RTO' || isRtoOrder(order)) && getRtoStage(order) === 'delivered') return false;
+
+  const courierStatus = [
+    order?.shipment_details?.zipypost_status,
+    order?.shipment_details?.zipypost_tracking_info?.status,
+    order?.shipment_details?.zipypost_tracking_info?.tracking_status
+  ].filter(Boolean).join(' ').toLowerCase().replace(/[_-]+/g, ' ');
+  const currentStatus = `${String(order?.status || '').toLowerCase()} ${courierStatus}`;
+
+  if (/\bcancelled\b|\bcanceled\b/.test(currentStatus)) return false;
+  if (/\blost\b/.test(courierStatus)) return false;
+
+  const hasDeliveryException = /\b(exception|delivery attempt|attempted|undelivered|not delivered|failed delivery|ndr|out for delivery)\b/.test(courierStatus);
+  if (/\bdelivered\b/.test(courierStatus) && !hasDeliveryException) return false;
+
+  return true;
+};

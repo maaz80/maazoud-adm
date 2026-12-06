@@ -26,7 +26,8 @@ import {
   filterRtoDeliveredOrdersByDate,
   getRtoStage,
   isOfdOrder,
-  sortProductsBySequence
+  sortProductsBySequence,
+  shouldSyncZipyOrder
 } from './utils/helpers';
 
 // Components
@@ -666,23 +667,7 @@ export default function App() {
       return;
     }
 
-    const activeOrders = latestOrdersRef.current.filter(order => {
-      const awb = order?.shipment_details?.zipypost_awb;
-      if (!awb) return false;
-      const hasRtoStarted = isRtoOrder(order);
-      const courierStatus = [
-        order?.shipment_details?.zipypost_status,
-        order?.shipment_details?.zipypost_tracking_info?.status,
-        order?.shipment_details?.zipypost_tracking_info?.tracking_status
-      ].filter(Boolean).join(' ').toLowerCase().replace(/[_-]+/g, ' ');
-      const currentStatus = `${String(order?.status || '').toLowerCase()} ${courierStatus}`;
-      if (/\bcancelled\b|\bcanceled\b/.test(currentStatus)) return false;
-      if (/\blost\b/.test(courierStatus)) return false;
-      const hasDeliveryException = /\b(exception|delivery attempt|attempted|undelivered|not delivered|failed delivery|ndr|out for delivery)\b/.test(courierStatus);
-      const hasDeliveryDate = Boolean(order?.delivery_date || order?.shipment_details?.delivered_date || order?.shipment_details?.custom_delivery_date);
-      if (/\bdelivered\b/.test(courierStatus) && !hasRtoStarted && !hasDeliveryException && hasDeliveryDate) return false;
-      return true;
-    });
+    const activeOrders = latestOrdersRef.current.filter(shouldSyncZipyOrder);
     if (activeOrders.length === 0) {
       alert('There are no active ZipyPost shipments to sync.');
       return;
