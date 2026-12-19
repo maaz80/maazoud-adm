@@ -970,7 +970,7 @@ export default function App() {
 
       const { error: uploadError } = await supabase.storage
         .from('maazoud')
-        .upload(filePath, file, { upsert: true });
+        .upload(filePath, file, { cacheControl: '31536000', upsert: true });
 
       if (uploadError) throw uploadError;
 
@@ -1015,7 +1015,7 @@ export default function App() {
 
       const { error: uploadError } = await supabase.storage
         .from('maazoud')
-        .upload(filePath, file, { upsert: true, contentType: file.type || 'video/mp4' });
+        .upload(filePath, file, { cacheControl: '31536000', upsert: true, contentType: file.type || 'video/mp4' });
 
       if (uploadError) throw uploadError;
 
