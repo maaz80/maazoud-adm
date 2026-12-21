@@ -55,6 +55,7 @@ import FinancialModal from './components/modals/FinancialModal';
 import ManualOrderModal from './components/modals/ManualOrderModal';
 import AdsManagerModal from './components/modals/AdsManagerModal';
 import DeliveryNotificationToasts from './components/common/DeliveryNotificationToasts';
+import AdminChatbot from './components/common/AdminChatbot';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -2928,6 +2929,9 @@ export default function App() {
         onDismiss={handleDismissDeliveryToast}
         onSelectOrder={setSelectedOrder}
       />
+
+      {/* Gemini AI Business & Database Copilot */}
+      <AdminChatbot user={user} />
     </div>
   );
 }
