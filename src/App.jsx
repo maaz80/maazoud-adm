@@ -2117,24 +2117,36 @@ export default function App() {
   };
 
   // PDF Delivered Orders Report Download Handler
-  const handleDownloadDeliveredReport = (dateFilter = 'all') => {
+  const handleDownloadDeliveredReport = (dateFilter = 'all', ledgerType = 'delivered') => {
     try {
-      const filtered = filterDeliveredOrdersByDate(allDeliveredOrders, dateFilter);
+      const isRto = ledgerType === 'rto';
+      const sourceOrders = isRto ? allRtoDeliveredOrders : allDeliveredOrders;
+      const filtered = isRto
+        ? filterRtoDeliveredOrdersByDate(sourceOrders, dateFilter)
+        : filterDeliveredOrdersByDate(sourceOrders, dateFilter);
       const totalRev = filtered.reduce((sum, o) => sum + (parseFloat(o.total_amount) || 0), 0);
 
       const doc = new jsPDF();
       doc.setFont("helvetica", "bold");
       doc.setFontSize(18);
 
-      const labelMap = {
-        all: "ALL DELIVERED ORDERS",
-        today: "TODAY'S DELIVERED ORDERS",
-        yesterday: "YESTERDAY'S DELIVERED ORDERS",
-        last7days: "LAST 7 DAYS DELIVERED ORDERS",
-        thisMonth: "THIS MONTH DELIVERED ORDERS"
-      };
+      const labelMap = isRto
+        ? {
+            all: "ALL RTO DELIVERED ORDERS",
+            today: "TODAY'S RTO DELIVERED ORDERS",
+            yesterday: "YESTERDAY'S RTO DELIVERED ORDERS",
+            last7days: "LAST 7 DAYS RTO DELIVERED ORDERS",
+            thisMonth: "THIS MONTH RTO DELIVERED ORDERS"
+          }
+        : {
+            all: "ALL DELIVERED ORDERS",
+            today: "TODAY'S DELIVERED ORDERS",
+            yesterday: "YESTERDAY'S DELIVERED ORDERS",
+            last7days: "LAST 7 DAYS DELIVERED ORDERS",
+            thisMonth: "THIS MONTH DELIVERED ORDERS"
+          };
 
-      doc.text(`MAAZ OUD - ${labelMap[dateFilter] || 'DELIVERED ORDERS REPORT'}`, 14, 18);
+      doc.text(`MAAZ OUD - ${labelMap[dateFilter] || (isRto ? 'RTO DELIVERED ORDERS REPORT' : 'DELIVERED ORDERS REPORT')}`, 14, 18);
 
       doc.setFontSize(9);
       doc.setFont("helvetica", "normal");
@@ -2142,7 +2154,7 @@ export default function App() {
       doc.line(14, 28, 196, 28);
 
       const tableRows = filtered.map(order => {
-        const delDate = getOrderDeliveryDate(order);
+        const delDate = isRto ? getRtoDeliveredAt(order) : getOrderDeliveryDate(order);
         const itemsText = order.items ? order.items.map(i => `${i.product?.name || 'Attar'} (${i.selectedSize || '3ml'}) x${i.quantity}`).join(', ') : 'N/A';
         return [
           order.id,
@@ -2157,17 +2169,17 @@ export default function App() {
 
       autoTable(doc, {
         startY: 32,
-        head: [['Order ID', 'Delivery Date', 'Customer', 'Phone', 'Items', 'Payment', 'Amount']],
+        head: [['Order ID', isRto ? 'RTO Delivered Date' : 'Delivery Date', 'Customer', 'Phone', 'Items', 'Payment', 'Amount']],
         body: tableRows,
         theme: 'grid',
-        headStyles: { fillColor: [22, 101, 52], textColor: [255, 255, 255] },
+        headStyles: { fillColor: isRto ? [180, 83, 9] : [22, 101, 52], textColor: [255, 255, 255] },
         styles: { fontSize: 8 },
         columnStyles: {
           6: { halign: 'right', fontStyle: 'bold' }
         }
       });
 
-      doc.save(`Maaz_Oud_Delivered_Orders_${dateFilter}_${new Date().toISOString().split('T')[0]}.pdf`);
+      doc.save(`Maaz_Oud_${isRto ? 'RTO_' : ''}Delivered_Orders_${dateFilter}_${new Date().toISOString().split('T')[0]}.pdf`);
     } catch (err) {
       alert("Failed to export Delivered PDF report: " + err.message);
     }

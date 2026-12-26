@@ -324,7 +324,7 @@ export const getWhatsAppLink = (order) => {
   
   const orderDate = new Date(order.created_at);
   const deliveryDate = new Date(orderDate);
-  deliveryDate.setDate(deliveryDate.getDate() + 7);
+  deliveryDate.setDate(deliveryDate.getDate() + 10);
   const formattedDeliveryDate = deliveryDate.toLocaleDateString("en-US", { month: 'short', day: 'numeric', year: 'numeric' });
 
   let text = "";
@@ -639,7 +639,7 @@ export const formatDeliveryEstimate = (status, orderDateStr) => {
   const orderDate = new Date(orderDateStr);
   if (isNaN(orderDate.getTime())) return '';
   const deliveryDate = new Date(orderDate);
-  deliveryDate.setDate(deliveryDate.getDate() + 7);
+  deliveryDate.setDate(deliveryDate.getDate() + 10);
   const formatted = deliveryDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   if (status === 'Delivered') return `Delivered ~ ${formatted}`;
   if (status === 'Cancelled') return `Cancelled`;

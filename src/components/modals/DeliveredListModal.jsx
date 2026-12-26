@@ -9,17 +9,25 @@ export default function DeliveredListModal({
   setDeliveredDateFilter,
   deliveredSearchQuery,
   setDeliveredSearchQuery,
-  deliveredCounts,
-  deliveredRevenues,
-  allDeliveredOrders,
+  deliveredCounts = {},
+  deliveredRevenues = {},
+  allDeliveredOrders = [],
+  allRtoDeliveredOrders = [],
+  rtoDeliveredCounts = {},
+  rtoDeliveredRevenues = {},
   filterDeliveredOrdersByDate,
   getOrderDeliveryDate,
   handleDownloadDeliveredReport,
   setSelectedOrder,
   orderRepeatMap
 }) {
+  const [modalLedgerType, setModalLedgerType] = React.useState('delivered');
+
   React.useEffect(() => {
-    if (showDeliveredListModal) setDeliveredDateFilter('today');
+    if (showDeliveredListModal) {
+      setDeliveredDateFilter('today');
+      setModalLedgerType('delivered');
+    }
   }, [showDeliveredListModal, setDeliveredDateFilter]);
 
   if (!showDeliveredListModal) return null;
@@ -89,7 +97,7 @@ export default function DeliveredListModal({
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => handleDownloadDeliveredReport(deliveredDateFilter)}
+                    onClick={() => handleDownloadDeliveredReport(deliveredDateFilter, modalLedgerType)}
                     className={`text-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded transition-all cursor-pointer flex items-center gap-1.5 shadow-xs ${
                       isRto ? 'bg-amber-700 hover:bg-amber-800' : 'bg-green-700 hover:bg-green-800'
                     }`}
