@@ -207,7 +207,7 @@ export default function OrderDetailsModal({
   return (
     <>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs font-sans">
-        <div className="relative bg-white rounded-lg max-w-3xl w-full shadow-2xl overflow-hidden border border-stone-200 animate-fadeIn">
+        <div className="relative bg-white rounded-lg max-w-4xl w-full shadow-2xl overflow-hidden border border-stone-200 animate-fadeIn">
           
           {/* Header */}
           <div className="px-6 py-4 border-b border-stone-200 flex items-center justify-between bg-stone-50">
@@ -819,8 +819,8 @@ export default function OrderDetailsModal({
           </div>
 
           {/* Footer Actions */}
-          <div className="px-4 sm:px-6 py-3 sm:py-4 border-t border-stone-200 bg-stone-50 flex flex-col-reverse sm:flex-row justify-between items-stretch sm:items-center gap-2 sm:gap-3">
-            <div className="flex flex-wrap gap-2">
+          <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-t border-stone-200 bg-stone-50 flex flex-col-reverse sm:flex-row justify-between items-stretch sm:items-start gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               {selectedOrder.status !== 'Shipped' && selectedOrder.status !== 'Delivered' && selectedOrder.status !== 'Cancelled' && !selectedOrder.shiprocket_awb && !selectedOrder.shipment_details?.zipypost_awb && (
                 <>
                   <button
@@ -837,7 +837,7 @@ export default function OrderDetailsModal({
                       setShiprocketHeight('10');
                       setShowShiprocketModal(true);
                     }}
-                    className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 text-[10px] font-bold uppercase tracking-wider rounded cursor-pointer transition-all"
+                    className="bg-purple-600 hover:bg-purple-700 text-white px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider rounded cursor-pointer transition-all whitespace-nowrap inline-flex items-center justify-center"
                   >
                     Ship with Shiprocket
                   </button>
@@ -855,7 +855,7 @@ export default function OrderDetailsModal({
                       setZipypostHeight('5');
                       setShowZipyPostModal(true);
                     }}
-                    className="bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 text-[10px] font-bold uppercase tracking-wider rounded cursor-pointer transition-all flex items-center gap-1.5"
+                    className="bg-sky-600 hover:bg-sky-700 text-white px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider rounded cursor-pointer transition-all whitespace-nowrap inline-flex items-center justify-center gap-1.5"
                   >
                    Ship with ZipyPost
                   </button>
@@ -904,7 +904,7 @@ export default function OrderDetailsModal({
                       }));
                     }
                   }}
-                  className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 text-[10px] font-bold uppercase tracking-wider rounded cursor-pointer transition-all flex items-center gap-1.5"
+                  className="bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider rounded cursor-pointer transition-all whitespace-nowrap inline-flex items-center justify-center gap-1.5"
                   title="Manually link a ZipyPost or courier AWB tracking number to this order"
                 >
                    {selectedOrder.shipment_details?.zipypost_awb ? 'Edit AWB' : 'Attach ZipyPost AWB'}
@@ -913,7 +913,7 @@ export default function OrderDetailsModal({
               {selectedOrder.status !== 'Shipped' && selectedOrder.status !== 'Delivered' && selectedOrder.status !== 'Cancelled' && (
                 <button
                   onClick={() => requestOrderStatusUpdate(selectedOrder, 'Shipped')}
-                  className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 text-[10px] font-bold uppercase tracking-wider rounded cursor-pointer transition-all"
+                  className="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider rounded cursor-pointer transition-all whitespace-nowrap inline-flex items-center justify-center"
                 >
                   Mark Shipped
                 </button>
@@ -951,7 +951,7 @@ export default function OrderDetailsModal({
                       }));
                     }
                   }}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-[10px] font-bold uppercase tracking-wider rounded cursor-pointer transition-all"
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider rounded cursor-pointer transition-all whitespace-nowrap inline-flex items-center justify-center"
                 >
                   Self / Hand Deliver (₹0 Freight)
                 </button>
@@ -959,7 +959,7 @@ export default function OrderDetailsModal({
               {selectedOrder.status !== 'Delivered' && selectedOrder.status !== 'Cancelled' && !isDeliveryException && (
                 <button
                   onClick={() => requestOrderStatusUpdate(selectedOrder, 'Delivered')}
-                  className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 text-[10px] font-bold uppercase tracking-wider rounded cursor-pointer transition-all"
+                  className="bg-green-600 hover:bg-green-700 text-white px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider rounded cursor-pointer transition-all whitespace-nowrap inline-flex items-center justify-center"
                 >
                   Mark Delivered
                 </button>
@@ -967,7 +967,7 @@ export default function OrderDetailsModal({
               {selectedOrder.status !== 'Delivered' && selectedOrder.status !== 'Cancelled' && (
                 <button
                   onClick={() => requestOrderStatusUpdate(selectedOrder, 'Cancelled')}
-                  className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 text-[10px] font-bold uppercase tracking-wider rounded cursor-pointer transition-all"
+                  className="bg-red-600 hover:bg-red-700 text-white px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider rounded cursor-pointer transition-all whitespace-nowrap inline-flex items-center justify-center"
                 >
                   Cancel Order
                 </button>
@@ -978,14 +978,14 @@ export default function OrderDetailsModal({
                 type="button"
                 onClick={handleDeleteOrder}
                 disabled={deletingOrder}
-                className="px-5 py-2 bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold uppercase tracking-wider rounded cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold uppercase tracking-wider rounded cursor-pointer transition-all whitespace-nowrap shrink-0 inline-flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {deletingOrder ? 'Deleting...' : 'Delete Order'}
               </button>
               <button
                 onClick={() => setSelectedOrder(null)}
                 disabled={deletingOrder}
-                className="px-5 py-2 bg-stone-950 hover:bg-stone-850 text-white text-[10px] font-bold uppercase tracking-wider rounded cursor-pointer transition-all disabled:opacity-50"
+                className="px-4 py-2 bg-stone-950 hover:bg-stone-800 text-white text-[10px] font-bold uppercase tracking-wider rounded cursor-pointer transition-all whitespace-nowrap shrink-0 inline-flex items-center justify-center disabled:opacity-50"
               >
                 Close
               </button>

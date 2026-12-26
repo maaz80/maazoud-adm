@@ -18,7 +18,8 @@ import {
   FiCalendar,
   FiTarget,
   FiRepeat,
-  FiAlertTriangle
+  FiAlertTriangle,
+  FiExternalLink
 } from 'react-icons/fi';
 import { calculateOrderProfit, isOrderInDateRange, getCurrentCourierStatusText, getOrderStatus, getRepeatLabel, getDateRangeBounds, getRtoStage, isRtoOfdOrder, isOfdOrder, getRtoDeliveredAt, filterRtoDeliveredOrdersByDate } from '../../utils/helpers';
 import StoreMetricsModal from '../modals/StoreMetricsModal';
@@ -345,6 +346,9 @@ export default function DashboardView({
 
   const isSrConnected = Boolean(financialSummary?.shiprocket?.connected);
   const isZpConnected = Boolean(financialSummary?.zipypost?.connected);
+  const zipyWalletConnected = Boolean(financialSummary?.zipypost?.wallet_connected);
+  const zipyWalletBalance = Number(financialSummary?.zipypost?.wallet_balance || 0);
+  const zipyWalletError = financialSummary?.zipypost?.wallet_error || null;
 
   const courierRemittedFilteredSum = (filteredFinancialSummary?.courier_combined?.remittances_schedule || []).reduce((sum, s) => sum + (parseFloat(s.amount) || 0), 0);
   const courierPendingFilteredSum = (filteredFinancialSummary?.courier_combined?.pending_schedule || []).reduce((sum, s) => sum + (parseFloat(s.amount) || 0), 0);
@@ -949,8 +953,8 @@ export default function DashboardView({
 
         </div>
 
-        {/* ROW 5: 4 LIVE BANK SETTLEMENTS & COURIER PAYOUT METRICS */}
-        <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-4 gap-4">
+        {/* ROW 5: 5 LIVE BANK SETTLEMENTS, COURIER PAYOUT & ZIPYPOST WALLET METRICS */}
+        <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
 
           {/* Box 1: Razorpay se kitna paisa bank me aa chuka */}
           <div
@@ -1025,6 +1029,32 @@ export default function DashboardView({
               </p>
             </div>
           </div>
+
+          {/* Box 5: ZipyPost Wallet Balance (redirects to ZipyPost panel) */}
+          <a
+            href="https://app.zipypost.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block bg-white border border-sky-200 p-4 rounded-md shadow-2xs space-y-2 cursor-pointer hover:border-sky-600 transition-all hover:bg-sky-50/40 group"
+            title={zipyWalletError || 'Click to open ZipyPost panel and recharge wallet'}
+          >
+            <div className="flex justify-between items-start">
+              <span className="text-[9px] uppercase font-bold text-sky-700 tracking-wider">ZipyPost Balance</span>
+              <FiExternalLink className="text-sky-600 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" size={16} />
+            </div>
+            <div>
+              <h3 className={`text-xl font-bold ${zipyWalletConnected && zipyWalletBalance <= 500 ? 'text-rose-700' : 'text-sky-900'}`}>
+                {zipyWalletConnected
+                  ? `₹ ${zipyWalletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                  : loadingFinancials
+                    ? 'Loading...'
+                    : 'Unavailable'}
+              </h3>
+              <p className="text-[9px] text-sky-700 font-semibold mt-0.5 uppercase tracking-wide group-hover:underline">
+                Recharge on ZipyPost &rarr;
+              </p>
+            </div>
+          </a>
 
         </div>
       </div>
