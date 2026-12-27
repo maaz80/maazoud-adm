@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { FiCheckCircle, FiRepeat } from 'react-icons/fi';
 import {
   getWhatsAppLink,
@@ -80,13 +80,40 @@ export default function OrderDetailsModal({
   const [isEditingAddress, setIsEditingAddress] = useState(false);
   const [addressDraft, setAddressDraft] = useState({ address: '', city: '', state: '', pincode: '' });
   const [savingAddress, setSavingAddress] = useState(false);
+  const [isEditingPhone, setIsEditingPhone] = useState(false);
+  const [phoneDraft, setPhoneDraft] = useState('');
+  const [savingPhone, setSavingPhone] = useState(false);
   const [productToAdd, setProductToAdd] = useState('');
   const [sizeToAdd, setSizeToAdd] = useState('3ml');
   const [quantityToAdd, setQuantityToAdd] = useState(1);
   const [addingProduct, setAddingProduct] = useState(false);
   const [deletingOrder, setDeletingOrder] = useState(false);
 
+  useEffect(() => {
+    setIsEditingAddress(false);
+    setIsEditingPhone(false);
+  }, [selectedOrder?.id]);
+
   if (!selectedOrder) return null;
+
+  const savePhone = async () => {
+    const rawPhone = phoneDraft.trim();
+    const digitCount = rawPhone.replace(/\D/g, '').length;
+    if (!rawPhone || digitCount < 10) {
+      alert('Please enter a phone number with at least 10 digits.');
+      return;
+    }
+    setSavingPhone(true);
+    const { error } = await supabase.from('orders').update({ phone: rawPhone }).eq('id', selectedOrder.id);
+    setSavingPhone(false);
+    if (error) {
+      alert('Failed to update phone number: ' + error.message);
+      return;
+    }
+    setSelectedOrder(prev => ({ ...prev, phone: rawPhone }));
+    await fetchOrders();
+    setIsEditingPhone(false);
+  };
 
   const isCodOrder = /cod|cash on delivery/i.test(String(selectedOrder.payment_method || ''));
   const canAddProducts = isCodOrder
@@ -308,7 +335,48 @@ export default function OrderDetailsModal({
                   )}
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-stone-400 tracking-wider block mb-0.5">Phone Number</span>
+                  <div className="flex items-center gap-2 mb-0.5">
+                    <span className="text-[10px] uppercase font-bold text-stone-400 tracking-wider">Phone Number</span>
+                    {!isEditingPhone && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPhoneDraft(selectedOrder.phone || '');
+                          setIsEditingPhone(true);
+                        }}
+                        className="text-[9px] uppercase font-bold text-blue-700 hover:underline cursor-pointer"
+                      >
+                        Edit
+                      </button>
+                    )}
+                  </div>
+                  {isEditingPhone && (
+                    <div className="flex items-center gap-1.5 mt-1 mb-1.5 flex-wrap">
+                      <input
+                        type="tel"
+                        aria-label="Phone Number"
+                        value={phoneDraft}
+                        onChange={(e) => setPhoneDraft(e.target.value)}
+                        placeholder="Minimum 10 digits"
+                        className="w-full max-w-[190px] bg-white border border-stone-300 rounded px-2 py-1 text-xs font-mono text-stone-900 focus:outline-none focus:ring-1 focus:ring-[#8c6239]"
+                      />
+                      <button
+                        type="button"
+                        disabled={savingPhone}
+                        onClick={savePhone}
+                        className="px-2.5 py-1 rounded bg-[#8c6239] text-white text-[10px] font-bold uppercase cursor-pointer disabled:opacity-50"
+                      >
+                        {savingPhone ? 'Saving…' : 'Save'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsEditingPhone(false)}
+                        className="px-2 py-1 rounded border border-stone-300 text-stone-600 text-[10px] font-bold uppercase cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )}
                   <div className="flex items-center gap-2">
                     <a href={`tel:${selectedOrder.phone}`} className="font-semibold text-[#8c6239] hover:underline">{selectedOrder.phone}</a>
                     <a 

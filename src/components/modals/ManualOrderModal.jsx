@@ -66,11 +66,12 @@ export default function ManualOrderModal({
             </div>
             <div>
               <label className="block text-[10px] font-bold text-stone-700 uppercase tracking-wider mb-1">
-                Phone Number
+                Phone Number *
               </label>
               <input
-                type="text"
-                placeholder="e.g. 9876543210"
+                type="tel"
+                required
+                placeholder="e.g. 9876543210 (min 10 digits)"
                 value={manualPhone}
                 onChange={(e) => setManualPhone(e.target.value)}
                 className="w-full bg-stone-50 border border-stone-200 rounded px-3 py-2 text-xs focus:ring-1 focus:ring-[#8c6239] focus:outline-none"

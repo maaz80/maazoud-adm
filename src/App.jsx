@@ -1959,6 +1959,13 @@ export default function App() {
       return;
     }
 
+    const cleanManualPhone = manualPhone.trim();
+    const manualPhoneDigits = cleanManualPhone.replace(/\D/g, '');
+    if (!cleanManualPhone || manualPhoneDigits.length < 10) {
+      alert("Please enter a valid Phone Number (minimum 10 digits).");
+      return;
+    }
+
     setSavingManualOrder(true);
     try {
       const chosenProd = products.find(p => p.id === manualSelectedProductId);
@@ -1983,7 +1990,7 @@ export default function App() {
       const orderPayload = {
         id: manualOrderId,
         customer_name: manualCustomerName.trim(),
-        phone: manualPhone.trim() || 'Direct In-Person Sale',
+        phone: cleanManualPhone,
         address: 'Hand Delivered / Offline Store Handover',
         city: 'Bareilly',
         state: 'Uttar Pradesh',
