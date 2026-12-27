@@ -60,6 +60,30 @@ import AdminChatbot from './components/common/AdminChatbot';
 export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [headerVisible, setHeaderVisible] = useState(true);
+  const lastMainScrollTopRef = useRef(0);
+
+  useEffect(() => {
+    setHeaderVisible(true);
+    lastMainScrollTopRef.current = 0;
+  }, [activeTab]);
+
+  const handleMainScroll = (e) => {
+    const currentY = Math.max(0, e.currentTarget.scrollTop || 0);
+    if (currentY <= 48) {
+      setHeaderVisible(true);
+      lastMainScrollTopRef.current = currentY;
+      return;
+    }
+    const delta = currentY - lastMainScrollTopRef.current;
+    if (delta > 8) {
+      setHeaderVisible(false);
+      lastMainScrollTopRef.current = currentY;
+    } else if (delta < -3) {
+      setHeaderVisible(true);
+      lastMainScrollTopRef.current = currentY;
+    }
+  };
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [loginEmail, setLoginEmail] = useState('');
@@ -2538,7 +2562,10 @@ export default function App() {
       />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div
+        onScroll={handleMainScroll}
+        className="flex-1 overflow-y-auto flex flex-col"
+      >
 
         {/* Header */}
         <Header
@@ -2546,6 +2573,7 @@ export default function App() {
           user={user}
           mobileMenuOpen={mobileMenuOpen}
           setMobileMenuOpen={setMobileMenuOpen}
+          isVisible={headerVisible || mobileMenuOpen}
         />
 
         {/* Loading Spinner */}
@@ -2557,7 +2585,7 @@ export default function App() {
             </div>
           </div>
         ) : (
-          <main className="grow overflow-y-auto p-3 sm:p-6 lg:p-8">
+          <main className="grow p-3 sm:p-6 lg:p-8">
             {activeTab === 'dashboard' && (
               <DashboardView
                 activeTab={activeTab}

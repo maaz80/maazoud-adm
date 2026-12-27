@@ -3,7 +3,6 @@ import { FiBarChart2 } from 'react-icons/fi';
 import {
   getOrderStatus,
   isRtoOrder,
-  isOfdOrder,
   isOrderInDateRange,
   getDateRangeBounds
 } from '../../utils/helpers';
@@ -14,10 +13,18 @@ const MONTH_FULL_NAMES = [
   'July', 'August', 'September', 'October', 'November', 'December'
 ];
 
+const formatPercentPair = (delivered, rto) => {
+  const total = (Number(delivered) || 0) + (Number(rto) || 0);
+  if (total <= 0) return { deliveredPct: '0%', rtoPct: '0%' };
+  const deliveredNum = Number((((Number(delivered) || 0) / total) * 100).toFixed(1));
+  const rtoNum = Number((100 - deliveredNum).toFixed(1));
+  const fmt = (n) => (Number.isInteger(n) ? `${n}%` : `${n.toFixed(1)}%`);
+  return { deliveredPct: fmt(deliveredNum), rtoPct: fmt(rtoNum) };
+};
+
 /**
- * Categorize order into one of 3 logistics statuses:
+ * Categorize order into completed logistics outcomes (Delivered + RTO = 100%):
  * - 'delivered'
- * - 'inTransit'
  * - 'rto'
  */
 const categorizeOrder = (order) => {
@@ -28,14 +35,6 @@ const categorizeOrder = (order) => {
   }
   if (status === 'Delivered') {
     return 'delivered';
-  }
-  if (
-    status === 'Shipped' ||
-    status === 'In Transit' ||
-    isOfdOrder(order) ||
-    ['in_transit', 'out_for_delivery', 'shipped'].includes(String(order.status || '').toLowerCase())
-  ) {
-    return 'inTransit';
   }
   return null;
 };
@@ -85,12 +84,11 @@ export default function OrderLogisticsChart({
         label: name,
         fullLabel: `${MONTH_FULL_NAMES[i]} ${activeYear}`,
         delivered: 0,
-        inTransit: 0,
         rto: 0,
         total: 0
       }));
 
-      const totalsAcc = { delivered: 0, inTransit: 0, rto: 0, total: 0 };
+      const totalsAcc = { delivered: 0, rto: 0, total: 0 };
 
       (orders || []).forEach(order => {
         const dateStr = order.created_at || order.order_date || order.date;
@@ -134,7 +132,6 @@ export default function OrderLogisticsChart({
         label: name,
         fullLabel: `${MONTH_FULL_NAMES[i]} ${activeYear}`,
         delivered: 0,
-        inTransit: 0,
         rto: 0,
         total: 0
       }));
@@ -142,12 +139,12 @@ export default function OrderLogisticsChart({
         buckets: monthBuckets,
         viewTitle: `Filtered View`,
         filterBadgeText: `Filtered`,
-        totals: { delivered: 0, inTransit: 0, rto: 0, total: 0 }
+        totals: { delivered: 0, rto: 0, total: 0 }
       };
     }
 
     const diffDays = Math.max(1, Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)));
-    const totalsAcc = { delivered: 0, inTransit: 0, rto: 0, total: 0 };
+    const totalsAcc = { delivered: 0, rto: 0, total: 0 };
 
     // Format human-friendly filter badge text
     let badgeLabel = 'Filtered Period';
@@ -175,7 +172,6 @@ export default function OrderLogisticsChart({
           label: `${MONTH_NAMES[curr.getMonth()]} '${String(curr.getFullYear()).slice(-2)}`,
           fullLabel: `${MONTH_FULL_NAMES[curr.getMonth()]} ${curr.getFullYear()}`,
           delivered: 0,
-          inTransit: 0,
           rto: 0,
           total: 0
         });
@@ -224,7 +220,6 @@ export default function OrderLogisticsChart({
         label: dayLabel,
         fullLabel: curr.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
         delivered: 0,
-        inTransit: 0,
         rto: 0,
         total: 0
       });
@@ -276,7 +271,6 @@ export default function OrderLogisticsChart({
     let m = 0;
     buckets.forEach(b => {
       if (b.delivered > m) m = b.delivered;
-      if (b.inTransit > m) m = b.inTransit;
       if (b.rto > m) m = b.rto;
     });
     if (m <= 4) return 5;
@@ -308,6 +302,8 @@ export default function OrderLogisticsChart({
   };
 
   const hoveredBucket = hoveredIndex !== null && buckets[hoveredIndex] ? buckets[hoveredIndex] : null;
+  const totalPcts = formatPercentPair(totals.delivered, totals.rto);
+  const hoveredPcts = hoveredBucket ? formatPercentPair(hoveredBucket.delivered, hoveredBucket.rto) : null;
 
   return (
     <div className="bg-white border border-stone-200/90 rounded-xl shadow-xs p-4 sm:p-5 md:p-6 transition-all w-full">
@@ -327,28 +323,19 @@ export default function OrderLogisticsChart({
               </span>
             </div>
             <p className="text-[11px] md:text-xs text-stone-500 font-medium mt-0.5">
-              {viewTitle} &bull; Delivered, In Transit and RTO
+              {viewTitle} &bull; Delivered vs RTO (100% Completed)
             </p>
           </div>
         </div>
 
-        {/* Legend with Counts */}
+        {/* Legend with Counts & % */}
         <div className="flex flex-wrap items-center gap-2.5 sm:gap-4 text-xs font-semibold">
           {/* Delivered Legend */}
           <div className="flex items-center gap-1.5 text-stone-700" title="Successfully Delivered">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block shadow-2xs"></span>
             <span>Delivered:</span>
             <span className="font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/60 text-[11px]">
-              {totals.delivered}
-            </span>
-          </div>
-
-          {/* In Transit Legend */}
-          <div className="flex items-center gap-1.5 text-stone-700" title="Shipped & Out For Delivery">
-            <span className="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block shadow-2xs"></span>
-            <span>In Transit:</span>
-            <span className="font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200/60 text-[11px]">
-              {totals.inTransit}
+              {totals.delivered} ({totalPcts.deliveredPct})
             </span>
           </div>
 
@@ -357,7 +344,7 @@ export default function OrderLogisticsChart({
             <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block shadow-2xs"></span>
             <span>RTO:</span>
             <span className="font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200/60 text-[11px]">
-              {totals.rto}
+              {totals.rto} ({totalPcts.rtoPct})
             </span>
           </div>
 
@@ -392,12 +379,6 @@ export default function OrderLogisticsChart({
             <linearGradient id="chartDeliveredGrad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#10b981" stopOpacity="0.95" />
               <stop offset="100%" stopColor="#059669" stopOpacity="0.85" />
-            </linearGradient>
-
-            {/* In Transit Gradient */}
-            <linearGradient id="chartInTransitGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.95" />
-              <stop offset="100%" stopColor="#2563eb" stopOpacity="0.85" />
             </linearGradient>
 
             {/* RTO Gradient */}
@@ -445,13 +426,6 @@ export default function OrderLogisticsChart({
                 type: 'delivered',
                 count: bucket.delivered,
                 fill: 'url(#chartDeliveredGrad)'
-              });
-            }
-            if (bucket.inTransit > 0) {
-              activeBars.push({
-                type: 'inTransit',
-                count: bucket.inTransit,
-                fill: 'url(#chartInTransitGrad)'
               });
             }
             if (bucket.rto > 0) {
@@ -584,21 +558,18 @@ export default function OrderLogisticsChart({
                   <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
                   Delivered:
                 </span>
-                <span className="font-bold font-mono text-emerald-300">{hoveredBucket.delivered}</span>
-              </div>
-              <div className="flex items-center justify-between gap-4">
-                <span className="flex items-center gap-1.5 text-blue-400 font-medium">
-                  <span className="w-2 h-2 rounded-full bg-blue-500 inline-block"></span>
-                  In Transit:
+                <span className="font-bold font-mono text-emerald-300">
+                  {hoveredBucket.delivered} ({hoveredPcts.deliveredPct})
                 </span>
-                <span className="font-bold font-mono text-blue-300">{hoveredBucket.inTransit}</span>
               </div>
               <div className="flex items-center justify-between gap-4">
                 <span className="flex items-center gap-1.5 text-rose-400 font-medium">
                   <span className="w-2 h-2 rounded-full bg-rose-500 inline-block"></span>
                   RTO:
                 </span>
-                <span className="font-bold font-mono text-rose-300">{hoveredBucket.rto}</span>
+                <span className="font-bold font-mono text-rose-300">
+                  {hoveredBucket.rto} ({hoveredPcts.rtoPct})
+                </span>
               </div>
             </div>
           </div>
@@ -611,15 +582,20 @@ export default function OrderLogisticsChart({
           Showing logistics performance for{' '}
           <strong className="text-stone-800 font-semibold">{filterBadgeText}</strong>
         </span>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <span>
-            Total Fulfilled Orders:{' '}
+            Total (Delivered + RTO):{' '}
             <strong className="text-stone-800 font-bold">{totals.total}</strong>
           </span>
           {totals.total > 0 && (
-            <span className="text-emerald-700 bg-emerald-50 border border-emerald-200/60 rounded px-1.5 py-0.2 font-semibold">
-              Success Rate: {Math.round((totals.delivered / totals.total) * 100)}%
-            </span>
+            <>
+              <span className="text-emerald-700 bg-emerald-50 border border-emerald-200/60 rounded px-1.5 py-0.5 font-semibold">
+                Delivered: {totalPcts.deliveredPct}
+              </span>
+              <span className="text-rose-700 bg-rose-50 border border-rose-200/60 rounded px-1.5 py-0.5 font-semibold">
+                RTO: {totalPcts.rtoPct}
+              </span>
+            </>
           )}
         </div>
       </div>

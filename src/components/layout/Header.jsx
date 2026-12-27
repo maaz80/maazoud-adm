@@ -1,7 +1,7 @@
 import React from 'react';
 import { FiMenu, FiX } from 'react-icons/fi';
 
-export default function Header({ activeTab, user, mobileMenuOpen, setMobileMenuOpen }) {
+export default function Header({ activeTab, user, mobileMenuOpen, setMobileMenuOpen, isVisible = true }) {
   const titles = {
     dashboard: 'Dashboard Overview',
     categories: 'Categories Management',
@@ -15,7 +15,11 @@ export default function Header({ activeTab, user, mobileMenuOpen, setMobileMenuO
   };
 
   return (
-    <header className="h-16 sm:h-20 bg-white border-b border-stone-200 flex items-center justify-between px-4 sm:px-8 shrink-0">
+    <header
+      className={`sticky top-0 z-30 h-16 sm:h-20 bg-white border-b border-stone-200 flex items-center justify-between px-4 sm:px-8 shrink-0 transition-transform duration-300 ease-out will-change-transform ${
+        isVisible ? 'translate-y-0' : '-translate-y-full pointer-events-none'
+      }`}
+    >
       <div className="flex items-center gap-3">
         {setMobileMenuOpen && (
           <button
