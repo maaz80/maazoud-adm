@@ -10,6 +10,7 @@ import {
   getSizeStock,
   isSizeOutOfStock,
   extractComboItems,
+  extractComboBaseSize,
   cleanProductDescription
 } from '../../utils/helpers';
 
@@ -119,6 +120,7 @@ export default function ProductsView({
       productType: 'regular',
       comboOrigPrice: '',
       comboPrice: '',
+      comboBaseSize: '',
       comboItems: ['', '', ''],
       price3mlOrig: '',
       price3mlOffer: '',
@@ -903,27 +905,57 @@ export default function ProductsView({
               <div className="border-t border-stone-100 pt-4 space-y-3">
                 <span className="text-[10px] font-bold text-stone-700 uppercase tracking-wider block">Pricing details</span>
                 {newProduct.productType === 'combo' ? (
-                  <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_2fr] gap-4">
-                    <div>
-                      <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Orig Price (Rs.)</label>
-                      <input
-                        type="number"
-                        placeholder="e.g. 700"
-                        value={newProduct.comboOrigPrice}
-                        onChange={e => setNewProduct({ ...newProduct, comboOrigPrice: e.target.value })}
-                        className="w-full bg-stone-50 border border-stone-200 rounded p-2 text-xs focus:ring-1 focus:ring-[#8c6239] focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Combo Price * (Rs.)</label>
-                      <input
-                        type="number"
-                        required
-                        placeholder="e.g. 540"
-                        value={newProduct.comboPrice}
-                        onChange={e => setNewProduct({ ...newProduct, comboPrice: e.target.value })}
-                        className="w-full bg-stone-50 border border-stone-200 rounded p-2 text-xs focus:ring-1 focus:ring-[#8c6239] focus:outline-none"
-                      />
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Orig Price (Rs.)</label>
+                        <input
+                          type="number"
+                          placeholder="e.g. 700"
+                          value={newProduct.comboOrigPrice}
+                          onChange={e => setNewProduct({ ...newProduct, comboOrigPrice: e.target.value })}
+                          className="w-full bg-stone-50 border border-stone-200 rounded p-2 text-xs focus:ring-1 focus:ring-[#8c6239] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Combo Price * (Rs.)</label>
+                        <input
+                          type="number"
+                          required
+                          placeholder="e.g. 540"
+                          value={newProduct.comboPrice}
+                          onChange={e => setNewProduct({ ...newProduct, comboPrice: e.target.value })}
+                          className="w-full bg-stone-50 border border-stone-200 rounded p-2 text-xs focus:ring-1 focus:ring-[#8c6239] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">
+                          Combo Base Size
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="e.g. 1ml (default: 3ml)"
+                          value={newProduct.comboBaseSize ?? ''}
+                          onChange={e => setNewProduct({ ...newProduct, comboBaseSize: e.target.value })}
+                          className="w-full bg-stone-50 border border-stone-200 rounded p-2 text-xs focus:ring-1 focus:ring-[#8c6239] focus:outline-none font-medium"
+                        />
+                        <div className="flex flex-wrap gap-1.5 mt-1.5">
+                          {['1ml', '2ml', '3ml', '6ml', '10ml'].map((sz) => (
+                            <button
+                              key={sz}
+                              type="button"
+                              onClick={() => setNewProduct({ ...newProduct, comboBaseSize: sz })}
+                              className={`px-2 py-0.5 text-[10px] font-bold rounded border transition-colors cursor-pointer ${
+                                (newProduct.comboBaseSize || '').trim().toLowerCase() === sz
+                                  ? 'bg-[#8c6239] text-white border-[#8c6239]'
+                                  : 'bg-stone-100 text-stone-600 border-stone-200 hover:border-[#8c6239]'
+                              }`}
+                            >
+                              {sz}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     </div>
                     <div>
                       <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-wider mb-1">Combo Includes</label>
@@ -1247,7 +1279,7 @@ export default function ProductsView({
                           {isPerfumeProduct(prod) ? (
                             <span className="text-purple-700 font-bold">Perfume (Spray)</span>
                           ) : isComboProduct(prod) ? (
-                            'Combo Product'
+                            `Combo Product${extractComboBaseSize(prod.description, prod.base_size || '') ? ` (${extractComboBaseSize(prod.description, prod.base_size || '')})` : ''}`
                           ) : (
                             'Regular Attar'
                           )}
@@ -1414,6 +1446,7 @@ export default function ProductsView({
                             productType: prodType,
                             comboOrigPrice: String(prod.price3mlorig || ''),
                             comboPrice: String(prod.price3mloffer || ''),
+                            comboBaseSize: extractComboBaseSize(prod.description, prod.base_size || ''),
                             comboItems: extractComboItems(prod.description),
                             price3mlOrig: String(prod.price3mlorig || ''),
                             price3mlOffer: String(prod.price3mloffer || ''),

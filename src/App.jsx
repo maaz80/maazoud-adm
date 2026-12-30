@@ -160,6 +160,7 @@ export default function App() {
     productType: 'regular',
     comboOrigPrice: '',
     comboPrice: '',
+    comboBaseSize: '',
     comboItems: ['', '', ''],
     price3mlOrig: '',
     price3mlOffer: '',
@@ -1229,7 +1230,8 @@ export default function App() {
     const formattedDesc = buildProductDescription(
       newProduct.description,
       newProduct.productType,
-      newProduct.comboItems
+      newProduct.comboItems,
+      newProduct.comboBaseSize
     );
 
     const isPerfume = newProduct.productType === 'perfume';
@@ -1370,6 +1372,7 @@ export default function App() {
       productType: 'regular',
       comboOrigPrice: '',
       comboPrice: '',
+      comboBaseSize: '',
       comboItems: ['', '', ''],
       price3mlOrig: '',
       price3mlOffer: '',

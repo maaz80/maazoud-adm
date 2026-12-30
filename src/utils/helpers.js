@@ -313,6 +313,7 @@ export const filterRtoDeliveredOrdersByDate = (allRtoDeliveredList, filterType, 
 
 export const COMBO_PRODUCT_MARKER = '<!-- product-type:combo -->';
 export const PERFUME_PRODUCT_MARKER = '<!-- product-type:perfume -->';
+const COMBO_BASE_SIZE_REGEX = /<!--\s*combo-base-size:\s*([\s\S]*?)\s*-->/i;
 const viteEnv = import.meta.env || {};
 export const API_BASE = viteEnv.VITE_API_BASE_URL || (viteEnv.DEV ? '' : 'https://maazoud.vercel.app');
 
@@ -381,11 +382,20 @@ export const cleanProductDescription = (description = '') => {
   if (!description) return '';
   let str = String(description).replace(/<!-- product-type:combo -->/gi, '');
   str = str.replace(/<!-- product-type:perfume -->/gi, '');
+  str = str.replace(/<!--\s*combo-base-size:[\s\S]*?-->/gi, '');
   str = str.replace(/\[object Object\]/gi, '');
   str = str.replace(/<p[^>]*>\s*(?:<strong[^>]*>)?\s*Combo includes:[\s\S]*?<\/p>/gi, '');
   str = str.replace(/<div[^>]*>\s*(?:<strong[^>]*>)?\s*Combo includes:[\s\S]*?<\/div>/gi, '');
   str = str.replace(/(?:Combo includes:[^.<>]+(?:\.|\s*))+/gi, '');
   return str.trim();
+};
+
+export const extractComboBaseSize = (description = '', fallbackSize = '') => {
+  const match = String(description || '').match(COMBO_BASE_SIZE_REGEX);
+  if (match && match[1] && match[1].trim()) {
+    return match[1].trim();
+  }
+  return String(fallbackSize || '').trim();
 };
 
 export const extractComboItems = (description = '') => {
@@ -404,17 +414,19 @@ export const withProductTypeMarker = (description = '', productType = 'regular')
   return cleanDescription;
 };
 
-export const buildProductDescription = (description = '', productType = 'regular', comboItems = []) => {
+export const buildProductDescription = (description = '', productType = 'regular', comboItems = [], comboBaseSize = '') => {
   const cleanDescription = cleanProductDescription(description || '<p>Premium pure fragrance formulation.</p>');
   if (productType === 'perfume') {
     return `${PERFUME_PRODUCT_MARKER}${cleanDescription}`;
   }
   if (productType !== 'combo') return cleanDescription;
+  const normalizedBaseSize = String(comboBaseSize || '').replace(/-->/g, '').trim();
+  const baseSizeMarker = normalizedBaseSize ? `<!-- combo-base-size:${normalizedBaseSize} -->` : '';
   const normalizedItems = (comboItems || []).filter(Boolean);
   const comboText = normalizedItems.length > 0 ? normalizedItems.join(', ') : '3 unique attars';
   const comboHtml = `<p><strong>Combo includes:</strong> ${comboText}</p>`;
   const body = `${cleanDescription}${cleanDescription ? ' ' : ''}${comboHtml}`.trim();
-  return `${COMBO_PRODUCT_MARKER}${body}`;
+  return `${COMBO_PRODUCT_MARKER}${baseSizeMarker}${body}`;
 };
 
 export const getAvailableSizes = (product) => {
