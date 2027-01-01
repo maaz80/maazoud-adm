@@ -38,37 +38,56 @@ export default function FinancialAnalyticsChart({
 }) {
   const [hoveredIndex, setHoveredIndex] = useState(null);
 
-  // 1. Available years
-  const availableYears = useMemo(() => {
-    const yearsSet = new Set();
-    const currentYear = new Date().getFullYear();
-    yearsSet.add(currentYear);
+  // 1. Available years and default to the latest year with financial data
+  const { availableYears, defaultYear } = useMemo(() => {
+    const allYearsSet = new Set();
+    const dataYearsSet = new Set();
 
     (orders || []).forEach(o => {
       const dateStr = o.created_at || o.order_date || o.date;
-      if (dateStr) {
-        const d = new Date(dateStr);
-        if (!isNaN(d.getTime())) {
-          yearsSet.add(d.getFullYear());
-        }
+      if (!dateStr) return;
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return;
+
+      const yr = d.getFullYear();
+      allYearsSet.add(yr);
+      const status = getOrderStatus(o);
+      if (status === 'Delivered' || isRtoOrder(o) || status === 'RTO') {
+        dataYearsSet.add(yr);
       }
     });
 
     (adCampaigns || []).forEach(c => {
       const dateStr = c.ad_date || c.date || c.created_at;
-      if (dateStr) {
-        const d = new Date(dateStr);
-        if (!isNaN(d.getTime())) {
-          yearsSet.add(d.getFullYear());
-        }
+      if (!dateStr) return;
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return;
+
+      const yr = d.getFullYear();
+      allYearsSet.add(yr);
+      if ((Number(c.spend) || 0) > 0) {
+        dataYearsSet.add(yr);
       }
     });
 
-    return Array.from(yearsSet).sort((a, b) => b - a);
+    if (allYearsSet.size === 0) {
+      allYearsSet.add(new Date().getFullYear());
+    }
+
+    const sortedAll = Array.from(allYearsSet).sort((a, b) => b - a);
+    const sortedData = Array.from(dataYearsSet).sort((a, b) => b - a);
+
+    return {
+      availableYears: sortedAll,
+      defaultYear: sortedData[0] ?? sortedAll[0]
+    };
   }, [orders, adCampaigns]);
 
-  const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear());
-  const activeYear = availableYears.includes(selectedYear) ? selectedYear : availableYears[0];
+  const [selectedYear, setSelectedYear] = useState(null);
+  const activeYear =
+    selectedYear !== null && availableYears.includes(selectedYear)
+      ? selectedYear
+      : defaultYear;
 
   // ZipyPost charges map for actual RTO billed loss
   const zipyCharges = useMemo(() => {

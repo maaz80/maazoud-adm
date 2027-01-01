@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useId } from 'react';
 import { FiBarChart2 } from 'react-icons/fi';
 import {
   getOrderStatus,
@@ -46,32 +46,46 @@ export default function OrderLogisticsChart({
   dashboardCustomEnd = ''
 }) {
   const [hoveredIndex, setHoveredIndex] = useState(null);
+  const chartId = useId();
 
-  // 1. Determine available years from orders to default to active/current year
-  const availableYears = useMemo(() => {
-    const yearsSet = new Set();
-    const currentYear = new Date().getFullYear();
-    yearsSet.add(currentYear);
+  // 1. Determine available years from orders and default to the latest year with chart data
+  const { availableYears, defaultYear } = useMemo(() => {
+    const allYearsSet = new Set();
+    const dataYearsSet = new Set();
 
     (orders || []).forEach(o => {
       const dateStr = o.created_at || o.order_date || o.date;
-      if (dateStr) {
-        const d = new Date(dateStr);
-        if (!isNaN(d.getTime())) {
-          yearsSet.add(d.getFullYear());
-        }
+      if (!dateStr) return;
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return;
+
+      const yr = d.getFullYear();
+      allYearsSet.add(yr);
+      if (categorizeOrder(o)) {
+        dataYearsSet.add(yr);
       }
     });
 
-    return Array.from(yearsSet).sort((a, b) => b - a);
+    if (allYearsSet.size === 0) {
+      allYearsSet.add(new Date().getFullYear());
+    }
+
+    const sortedAll = Array.from(allYearsSet).sort((a, b) => b - a);
+    const sortedData = Array.from(dataYearsSet).sort((a, b) => b - a);
+
+    return {
+      availableYears: sortedAll,
+      defaultYear: sortedData[0] ?? sortedAll[0]
+    };
   }, [orders]);
 
-  const [selectedYear, setSelectedYear] = useState(() => {
-    return new Date().getFullYear();
-  });
+  const [selectedYear, setSelectedYear] = useState(null);
 
-  // Keep selectedYear valid if availableYears changes
-  const activeYear = availableYears.includes(selectedYear) ? selectedYear : availableYears[0];
+  // Use user-selected year if valid, otherwise default to the latest year with data
+  const activeYear =
+    selectedYear !== null && availableYears.includes(selectedYear)
+      ? selectedYear
+      : defaultYear;
 
   // 2. Generate Buckets & Title based on top dashboard filter
   const { buckets, viewTitle, filterBadgeText, totals } = useMemo(() => {
@@ -266,17 +280,17 @@ export default function OrderLogisticsChart({
   const chartWidth = svgWidth - marginLeft - marginRight;
   const chartHeight = svgHeight - marginTop - marginBottom;
 
-  // Maximum order count in any status for scale
+  // Maximum total order count (Delivered + RTO) for stacked bar scale
   const maxOrderCount = useMemo(() => {
     let m = 0;
     buckets.forEach(b => {
-      if (b.delivered > m) m = b.delivered;
-      if (b.rto > m) m = b.rto;
+      if (b.total > m) m = b.total;
     });
-    if (m <= 4) return 5;
-    if (m <= 9) return 10;
+    if (m <= 3) return 4;
+    if (m <= 7) return 8;
+    if (m <= 11) return 12;
     if (m <= 18) return 20;
-    if (m <= 35) return 40;
+    if (m <= 36) return 40;
     if (m <= 75) return 80;
     return Math.ceil(m / 20) * 20;
   }, [buckets]);
@@ -414,44 +428,47 @@ export default function OrderLogisticsChart({
             );
           })}
 
-          {/* Columns & Touching Bars (0 GAP between same-period bars) */}
+          {/* Columns & Single Stacked Bar (Delivered + RTO proportional by %) */}
           {buckets.map((bucket, index) => {
             const slotX = marginLeft + index * bucketWidth;
             const isHovered = hoveredIndex === index;
-
-            // Collect only active categories for this bucket so they pack tightly with ZERO gap
-            const activeBars = [];
-            if (bucket.delivered > 0) {
-              activeBars.push({
-                type: 'delivered',
-                count: bucket.delivered,
-                fill: 'url(#chartDeliveredGrad)'
-              });
-            }
-            if (bucket.rto > 0) {
-              activeBars.push({
-                type: 'rto',
-                count: bucket.rto,
-                fill: 'url(#chartRtoGrad)'
-              });
-            }
-
-            // Calculate height for each bar
-            const calcHeight = (count) => {
-              if (!count || count <= 0) return 0;
-              const h = (count / maxOrderCount) * chartHeight;
-              return Math.max(3, h);
-            };
-
-            // Width per bar: packed tightly with ZERO gap between bars in the same month/day
-            // E.g. for 12 months (~71px bucket), if 2 bars (Green + Red), each is 16px wide, total = 32px touching side-by-side
-            const numActive = Math.max(1, activeBars.length);
-            const maxSlotGroup = Math.min(bucketWidth * 0.75, 54);
-            const barWidth = Math.max(4, Math.min(22, Math.floor(maxSlotGroup / numActive)));
-            const totalGroupWidth = barWidth * activeBars.length;
-            const groupStartX = slotX + (bucketWidth - totalGroupWidth) / 2;
-
+            const baselineY = marginTop + chartHeight;
             const showLabel = shouldShowLabel(index);
+
+            const hasOrders = bucket.total > 0;
+            const barWidth = Math.max(6, Math.min(34, Math.floor(bucketWidth * 0.55)));
+            const barX = slotX + (bucketWidth - barWidth) / 2;
+
+            let totalBarHeight = 0;
+            let deliveredHeight = 0;
+            let rtoHeight = 0;
+            let barTopY = baselineY;
+
+            if (hasOrders) {
+              totalBarHeight = Math.min(
+                chartHeight,
+                Math.max(4, (bucket.total / maxOrderCount) * chartHeight)
+              );
+              barTopY = baselineY - totalBarHeight;
+              deliveredHeight = totalBarHeight * (bucket.delivered / bucket.total);
+              rtoHeight = totalBarHeight - deliveredHeight;
+
+              if (bucket.delivered > 0 && bucket.rto > 0 && totalBarHeight >= 4) {
+                if (deliveredHeight < 2) {
+                  deliveredHeight = 2;
+                  rtoHeight = totalBarHeight - 2;
+                } else if (rtoHeight < 2) {
+                  rtoHeight = 2;
+                  deliveredHeight = totalBarHeight - 2;
+                }
+              }
+            }
+
+            const clipId = `${chartId}-bar-clip-${index}`;
+            const cornerRadius = Math.min(barWidth > 10 ? 4 : 2, barWidth / 2, totalBarHeight / 2);
+            const clipPathD = hasOrders
+              ? `M ${barX},${barTopY + cornerRadius} Q ${barX},${barTopY} ${barX + cornerRadius},${barTopY} L ${barX + barWidth - cornerRadius},${barTopY} Q ${barX + barWidth},${barTopY} ${barX + barWidth},${barTopY + cornerRadius} L ${barX + barWidth},${baselineY} L ${barX},${baselineY} Z`
+              : '';
 
             return (
               <g
@@ -472,38 +489,51 @@ export default function OrderLogisticsChart({
                   />
                 )}
 
-                {/* If all 3 are 0 in this period, render a subtle baseline tick */}
-                {activeBars.length === 0 && (
+                {/* If 0 orders in this period, render a subtle baseline tick */}
+                {!hasOrders && (
                   <line
                     x1={slotX + bucketWidth * 0.35}
-                    y1={marginTop + chartHeight}
+                    y1={baselineY}
                     x2={slotX + bucketWidth * 0.65}
-                    y2={marginTop + chartHeight}
+                    y2={baselineY}
                     stroke="#e7e5e4"
                     strokeWidth="2"
                     strokeLinecap="round"
                   />
                 )}
 
-                {/* Render active bars touching each other with ZERO gap */}
-                {activeBars.map((bar, barIdx) => {
-                  const bHeight = calcHeight(bar.count);
-                  const barX = groupStartX + barIdx * barWidth; // Exactly touching next bar: 0 gap!
-                  const barY = marginTop + chartHeight - bHeight;
-
-                  return (
-                    <rect
-                      key={`${bucket.key}-${bar.type}`}
-                      x={barX}
-                      y={barY}
-                      width={barWidth}
-                      height={bHeight}
-                      fill={bar.fill}
-                      rx={barWidth > 6 ? 1.5 : 0.5}
-                      className="transition-all duration-150"
-                    />
-                  );
-                })}
+                {/* Single stacked bar with rounded top corners and proportional Delivered / RTO split */}
+                {hasOrders && (
+                  <>
+                    <defs>
+                      <clipPath id={clipId}>
+                        <path d={clipPathD} />
+                      </clipPath>
+                    </defs>
+                    <g clipPath={`url(#${clipId})`}>
+                      {rtoHeight > 0 && (
+                        <rect
+                          x={barX}
+                          y={barTopY}
+                          width={barWidth}
+                          height={rtoHeight}
+                          fill="url(#chartRtoGrad)"
+                          className="transition-all duration-150"
+                        />
+                      )}
+                      {deliveredHeight > 0 && (
+                        <rect
+                          x={barX}
+                          y={baselineY - deliveredHeight}
+                          width={barWidth}
+                          height={deliveredHeight}
+                          fill="url(#chartDeliveredGrad)"
+                          className="transition-all duration-150"
+                        />
+                      )}
+                    </g>
+                  </>
+                )}
 
                 {/* Transparent overlay for mouse hit target */}
                 <rect
